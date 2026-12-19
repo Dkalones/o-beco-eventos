@@ -47,15 +47,21 @@ export async function saveReservation({ data }) {
     const selected = new Set(requestedIds);
     for (const item of sameDay) {
       if (item.id === data.id || !BLOCKING.includes(item.status)) continue;
+      if (overlaps(data, item, 0)) {
+        return {
+          ok: false,
+          conflict: true,
+          error: `Conflito de agenda: "${item.title}" já está marcado para este horário. Para realizar dois eventos no mesmo dia, escolha horários diferentes.`,
+        };
+      }
       const occupied = item.space_ids?.length ? item.space_ids : [item.space_id].filter(Boolean);
       const shared = occupied.filter((id) => selected.has(id));
-      if (shared.length === 0) continue;
       const conflictingSpace = spaces.find((space) => shared.includes(space.id));
       if (conflictingSpace && overlaps(data, item, conflictingSpace.buffer_hours)) {
         return {
           ok: false,
           conflict: true,
-          error: `Conflito de agenda: "${item.title}" já ocupa ${conflictingSpace.name} neste horário. Escolha outro horário ou espaços livres.`,
+          error: `Conflito de agenda: "${item.title}" ocupa ${conflictingSpace.name} e ainda não terminou o intervalo necessário entre eventos.`,
         };
       }
     }
