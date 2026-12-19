@@ -1,4 +1,5 @@
 import db from "@/api/base44Client";
+import { seedCostLibrary } from "@/lib/cost-library-seed";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -38,6 +39,7 @@ function LibraryPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    await seedCostLibrary(db);
     const result = await db.entities.CostItem.list({ sort: "name", limit: 500 });
     setItems(result.items ?? result);
     setLoading(false);
