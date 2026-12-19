@@ -76,7 +76,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
             Orçamento previsto
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Custos, margem de lucro e condições de pagamento do evento.
+            Primeiro reúna os custos. Depois, defina sua margem e veja quanto cobrar pelo evento.
           </p>
         </div>
         <Button
@@ -86,7 +86,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
           className="bg-[#0F172A] hover:bg-[#1E293B]"
         >
           <Plus className="mr-1.5 h-3.5 w-3.5" strokeWidth={2.4} />
-          Adicionar custo
+          {items.length === 0 ? "Começar orçamento" : "Adicionar custo"}
         </Button>
       </div>
 
@@ -155,9 +155,12 @@ export default function BudgetSection({ reservation, items, onChange }) {
       </div>
 
       {items.length === 0 ? (
-        <p className="py-6 text-center text-[12.5px] text-muted-foreground">
-          Nenhum custo lançado. Adicione os itens necessários para este evento.
-        </p>
+        <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] bg-[#FAFCFE] px-4 py-7 text-center">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#EFF6FF] text-[#2563EB]"><Plus className="h-5 w-5" /></div>
+          <p className="mt-3 text-[13px] font-semibold text-foreground">Vamos montar o orçamento deste evento?</p>
+          <p className="mx-auto mt-1.5 max-w-sm text-[11.5px] leading-relaxed text-muted-foreground">Adicione alimentos, bebidas, equipe, decoração, estrutura e outros itens. Você poderá ajustar quantidades e preços antes de calcular o valor sugerido para o cliente.</p>
+          <Button type="button" size="sm" onClick={() => setPickerOpen(true)} className="mt-4 bg-[#2563EB] hover:bg-[#1D4ED8]"><Plus className="mr-1.5 h-3.5 w-3.5" /> Escolher os primeiros custos</Button>
+        </div>
       ) : null}
 
       <div className="mt-4 grid gap-3 rounded-xl bg-[#F8FAFC] p-4 sm:grid-cols-2">
@@ -191,9 +194,9 @@ export default function BudgetSection({ reservation, items, onChange }) {
       <div className="mt-4 rounded-xl border border-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[13px] font-semibold text-foreground">Pagamento parcelado</p>
+            <p className="text-[13px] font-semibold text-foreground">Como calcular o parcelamento</p>
             <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-              Ajuste o preço para absorver a taxa cobrada pela operadora.
+              Se o cliente pagar parcelado, informe a taxa da operadora para calcular um preço que preserve sua margem.
             </p>
           </div>
           <Switch
@@ -240,8 +243,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
           </div>
         ) : null}
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-          Informe a taxa total informada pela operadora para essa quantidade de parcelas. O cálculo
-          não presume uma taxa de cartão.
+          Como funciona: informe a quantidade de parcelas e a taxa total que a operadora cobra nessa condição. O sistema acrescenta essa taxa ao preço sugerido para que ela não reduza a margem planejada. Se não houver taxa, mantenha 0%. O cálculo não presume tarifas automaticamente.
         </p>
       </div>
 
@@ -283,7 +285,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11.5px] text-muted-foreground">
-          Preço atual do evento: <strong className="text-foreground">{brl(reservation.price)}</strong>
+          {Number(reservation.price) > 0 ? <>Preço definido para o evento: <strong className="text-foreground">{brl(reservation.price)}</strong></> : <>O preço do evento ainda não foi definido. Use o preço sugerido quando terminar de lançar os custos.</>}
         </p>
         <Button
           type="button"
