@@ -46,6 +46,7 @@ export default function DuplicateDialog({ open, onOpenChange, reservation, budge
           title: reservation.title,
           event_type: reservation.event_type || "Outro",
           space_id: reservation.space_id,
+          space_ids: reservation.space_ids?.length ? reservation.space_ids : [reservation.space_id].filter(Boolean),
           client_id: reservation.client_id || "",
           client_name: reservation.client_name || "",
           client_phone: reservation.client_phone || "",
