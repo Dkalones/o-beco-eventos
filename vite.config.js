@@ -34,8 +34,8 @@ export default defineConfig({
     },
   },
   plugins: [
-    // No inspector: a restarted dev server would race the old one for port 9229 and crash.
-    tanstackStart({ srcDirectory: "src" }),
+    // This repository stores the application source in "scr" (not the default "src").
+    tanstackStart({ srcDirectory: "scr" }),
     nitro(),
     react(),
   ],
