@@ -154,7 +154,7 @@ function ReservationsPage() {
                 </div>
 
                 <div className="hidden shrink-0 text-right sm:block">
-                  <p className="num text-[14px] text-foreground">{brl(item.price)}</p>
+                  <p className="num text-[12px] text-muted-foreground">{Number(item.price) > 0 ? brl(item.price) : "Preço a definir"}</p>
                 </div>
 
                 <ChevronRight
