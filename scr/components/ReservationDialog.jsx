@@ -36,6 +36,7 @@ const EMPTY = {
   title: "",
   event_type: EVENT_TYPES[0],
   space_id: "",
+  space_ids: [],
   client_id: "",
   client_name: "",
   client_phone: "",
@@ -75,6 +76,7 @@ export default function ReservationDialog({
             title: reservation.title || "",
             event_type: reservation.event_type || EVENT_TYPES[0],
             space_id: reservation.space_id || "",
+            space_ids: reservation.space_ids?.length ? reservation.space_ids : [reservation.space_id].filter(Boolean),
             client_id: reservation.client_id || "",
             client_name: reservation.client_name || "",
             client_phone: reservation.client_phone || "",
@@ -125,7 +127,7 @@ export default function ReservationDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, form.space_id, form.date, reservation?.id]);
+  }, [open, form.date, reservation?.id]);
 
   const update = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -173,7 +175,7 @@ export default function ReservationDialog({
           guests: Number(form.guests) || 0,
           status: form.status,
           services: form.services,
-          price: Number(form.price) || 0,
+          price: Number(reservation?.price) || 0,
           due_date: form.due_date || "",
           margin: Number(reservation?.margin) || 30,
           notes: form.notes,
@@ -203,7 +205,7 @@ export default function ReservationDialog({
           <DialogDescription>
             {reservation
               ? "Atualize os dados do evento. A agenda é conferida ao salvar."
-              : "O sistema bloqueia dois eventos no mesmo espaço e horário."}
+              : "Informe os dados do evento. O sistema sugere espaços pela capacidade e impede conflitos de horário."}
           </DialogDescription>
         </DialogHeader>
 
@@ -220,20 +222,87 @@ export default function ReservationDialog({
               />
             </div>
 
-            <div>
-              <Label className="field-label">Espaço</Label>
-              <Select value={form.space_id} onValueChange={(v) => update({ space_id: v })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Escolher espaço" />
-                </SelectTrigger>
-                <SelectContent>
-                  {spaces.map((space) => (
-                    <SelectItem key={space.id} value={space.id}>
-                      {space.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="sm:col-span-2 rounded-xl border border-border bg-[#FAFAF8] p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <Label className="field-label">Espaços do evento</Label>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
+                    Escolha um espaço ou combine mais de um. A capacidade total será somada e todos os espaços escolhidos ficarão bloqueados na agenda.
+                  </p>
+                </div>
+                <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-foreground">
+                  {form.space_ids.length} selecionado(s)
+                </span>
+              </div>
+              {(() => {
+                const activeSpaces = spaces.filter((space) => space.active !== false);
+                const needed = Number(form.guests) || 0;
+                const selected = activeSpaces.filter((space) => form.space_ids.includes(space.id));
+                const selectedCapacity = selected.reduce((sum, space) => sum + (Number(space.capacity) || 0), 0);
+                const fits = activeSpaces.filter((space) => (Number(space.capacity) || 0) >= needed && needed > 0)
+                  .sort((a, b) => (Number(a.capacity) || 0) - (Number(b.capacity) || 0));
+                const busyIds = new Set(busySlots.filter((slot) => slot.id !== reservation?.id && BLOCKING_STATUSES.includes(slot.status) &&
+                  Number(String(form.start_time).replace(":", "")) < Number(String(slot.end_time).slice(0,5).replace(":","")) &&
+                  Number(String(slot.start_time).slice(0,5).replace(":","")) < Number(String(form.end_time).replace(":","")))
+                  .flatMap((slot) => slot.space_ids?.length ? slot.space_ids : [slot.space_id]));
+                const suggestedSingle = fits.find((space) => !busyIds.has(space.id));
+                const suggestedCombo = (() => {
+                  if (suggestedSingle || needed <= 0) return [];
+                  const available = activeSpaces.filter((space) => !busyIds.has(space.id))
+                    .sort((a, b) => (Number(b.capacity) || 0) - (Number(a.capacity) || 0));
+                  const combo = [];
+                  let capacity = 0;
+                  for (const space of available) {
+                    combo.push(space);
+                    capacity += Number(space.capacity) || 0;
+                    if (capacity >= needed) break;
+                  }
+                  return capacity >= needed ? combo : [];
+                })();
+                const recommended = suggestedSingle ? [suggestedSingle] : suggestedCombo;
+                return (
+                  <>
+                    {needed > 0 && recommended.length > 0 ? (
+                      <div className="mt-3 rounded-lg border border-[#B7D8C7] bg-[#F0F8F3] p-3">
+                        <p className="text-[12px] font-semibold text-[#17613B]">Sugestão para {needed} convidados</p>
+                        <p className="mt-1 text-[12px] text-[#285C43]">
+                          {recommended.map((space) => space.name).join(" + ")} · capacidade total {recommended.reduce((sum, space) => sum + (Number(space.capacity) || 0), 0)} pessoas.
+                        </p>
+                        <button type="button" onClick={() => update({ space_ids: recommended.map((space) => space.id), space_id: recommended[0].id })}
+                          className="mt-2 rounded-lg bg-[#17613B] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#124D30]">
+                          Usar esta sugestão
+                        </button>
+                      </div>
+                    ) : needed > 0 ? (
+                      <p className="mt-3 rounded-lg bg-[#FFF7ED] p-3 text-[11.5px] text-[#9A3412]">
+                        Não há combinação de espaços livres com capacidade suficiente neste horário. Tente outro horário ou reduza a quantidade de convidados.
+                      </p>
+                    ) : null}
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {activeSpaces.map((space) => {
+                        const checked = form.space_ids.includes(space.id);
+                        const occupied = busyIds.has(space.id);
+                        return (
+                          <label key={space.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 transition-colors ${checked ? "border-[#2563EB] bg-[#EFF6FF]" : "border-border bg-white"} ${occupied && !checked ? "opacity-50" : ""}`}>
+                            <input type="checkbox" checked={checked} onChange={(event) => {
+                              const next = event.target.checked ? [...form.space_ids, space.id] : form.space_ids.filter((id) => id !== space.id);
+                              update({ space_ids: next, space_id: next[0] || "" });
+                            }} className="h-4 w-4 accent-[#2563EB]" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[12px] font-medium text-foreground">{space.name}</span>
+                              <span className="block text-[10.5px] text-muted-foreground">Capacidade: {space.capacity || "não informada"} pessoas{occupied ? " · possui reserva no horário" : ""}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[11.5px]">
+                      <span className="text-muted-foreground">Capacidade selecionada: <strong className="text-foreground">{selectedCapacity}</strong> / {needed} pessoas</span>
+                      {selectedCapacity >= needed && needed > 0 ? <span className="font-semibold text-[#17613B]">Capacidade suficiente</span> : <span className="font-semibold text-[#B45309]">Selecione mais espaço(s)</span>}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             <div>
@@ -344,17 +413,6 @@ export default function ReservationDialog({
               </Select>
             </div>
 
-            <div>
-              <Label className="field-label">Valor do evento (R$)</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.price}
-                onChange={(e) => update({ price: e.target.value })}
-                placeholder="0,00"
-              />
-            </div>
 
             <div>
               <Label className="field-label">Vencimento do saldo</Label>
@@ -372,7 +430,7 @@ export default function ReservationDialog({
           {busySlots.length > 0 ? (
             <div className="rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
               <span className="font-semibold text-foreground">
-                Já ocupado neste espaço em {fmtDay(form.date)}:
+                Outros eventos neste dia ({fmtDay(form.date)}):
               </span>{" "}
               {busySlots
                 .map(
@@ -381,7 +439,7 @@ export default function ReservationDialog({
                 )
                 .join(" · ")}
               <span className="mt-1 block">
-                Para cadastrar outro evento no mesmo dia, escolha um horário livre ou outro espaço.
+                É possível realizar eventos diferentes no mesmo dia, desde que os horários não se sobreponham nos espaços compartilhados.
               </span>
             </div>
           ) : null}
