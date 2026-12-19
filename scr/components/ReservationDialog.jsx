@@ -259,7 +259,7 @@ export default function ReservationDialog({
                   }
                   return capacity >= needed ? combo : [];
                 })();
-                const recommended = suggestedSingle ? [suggestedSingle] : suggestedCombo;
+                const recommended = hasTimeConflict ? [] : suggestedSingle ? [suggestedSingle] : suggestedCombo;
                 return (
                   <>
                     {needed > 0 && recommended.length > 0 ? (
