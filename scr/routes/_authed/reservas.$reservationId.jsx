@@ -29,7 +29,7 @@ import DuplicateDialog from "@/components/reservation/DuplicateDialog";
 import StatusPill from "@/components/StatusPill";
 import { STATUS, STATUS_KEYS } from "@/lib/booking";
 import { buildQuoteMessage, downloadQuotePdf, whatsappUrl } from "@/lib/quotePdf";
-import { brl, durationLabel, fmtDay, fmtLongDay, timeLabel } from "@/lib/format";
+import { brl, durationLabel, fmtLongDay, timeLabel } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
