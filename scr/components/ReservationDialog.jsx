@@ -45,6 +45,7 @@ const EMPTY = {
   end_time: "23:00",
   guests: 50,
   status: "pre_reserva",
+  space_color: "#2563EB",
   services: [],
   price: "",
   due_date: "",
@@ -85,6 +86,7 @@ export default function ReservationDialog({
             end_time: String(reservation.end_time || "23:00").slice(0, 5),
             guests: reservation.guests || 0,
             status: reservation.status || "pre_reserva",
+            space_color: reservation.space_color || "#2563EB",
             services: reservation.services || [],
             price: reservation.price || "",
             due_date: reservation.due_date || "",
@@ -175,6 +177,7 @@ export default function ReservationDialog({
           end_time: form.end_time,
           guests: Number(form.guests) || 0,
           status: form.status,
+          space_color: form.space_color,
           services: form.services,
           price: Number(reservation?.price) || 0,
           due_date: form.due_date || "",
@@ -428,6 +431,36 @@ export default function ReservationDialog({
               </Select>
             </div>
 
+
+            <div className="sm:col-span-2 rounded-xl border border-border p-3">
+              <Label className="field-label">Cor na agenda</Label>
+              <p className="mt-1 text-[11.5px] text-muted-foreground">
+                Escolha livremente a cor que identifica este evento no calendário.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <input
+                  type="color"
+                  aria-label="Escolher cor do evento"
+                  value={form.space_color}
+                  onChange={(e) => update({ space_color: e.target.value })}
+                  className="h-10 w-14 cursor-pointer rounded-lg border border-border bg-white p-1"
+                />
+                <div className="flex items-center gap-2">
+                  <span className="h-7 w-7 rounded-md border border-black/10" style={{ backgroundColor: form.space_color }} />
+                  <Input
+                    aria-label="Código hexadecimal da cor"
+                    value={form.space_color}
+                    onChange={(e) => update({ space_color: e.target.value })}
+                    onBlur={() => {
+                      if (!/^#[0-9A-Fa-f]{6}$/.test(form.space_color)) update({ space_color: "#2563EB" });
+                    }}
+                    className="h-9 w-28 font-mono text-xs uppercase"
+                    maxLength={7}
+                  />
+                </div>
+                <span className="text-[11px] text-muted-foreground">Prévia da cor usada na agenda</span>
+              </div>
+            </div>
 
             <div>
               <Label className="field-label">Vencimento do saldo</Label>
