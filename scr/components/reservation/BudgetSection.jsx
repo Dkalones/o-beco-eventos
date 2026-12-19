@@ -203,12 +203,12 @@ export default function BudgetSection({ reservation, items, onChange }) {
             checked={installmentsEnabled}
             onCheckedChange={(checked) => {
               setInstallmentsEnabled(checked);
-              setTimeout(() => {
-                db.entities.Reservation.update(reservation.id, {
-                  ...pricingSettings,
-                  installments_enabled: checked,
-                }).then(onChange);
-              }, 0);
+              db.entities.Reservation.update(reservation.id, {
+                margin: marginValue,
+                installments_enabled: checked,
+                installments_count: Math.max(1, Number(installmentsCount) || 1),
+                installment_fee_percent: Math.min(99, Math.max(0, Number(installmentFee) || 0)),
+              }).then(onChange);
             }}
           />
         </div>
