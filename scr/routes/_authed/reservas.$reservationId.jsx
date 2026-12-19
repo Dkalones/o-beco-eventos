@@ -308,7 +308,7 @@ function ReservationDetailPage() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <ExpensesSection reservationId={reservation.id} items={expenses} onChange={reload} />
+        <ExpensesSection reservationId={reservation.id} items={expenses} expectedBudgetTotal={budgetTotal} onChange={reload} />
         <PaymentsSection
           reservationId={reservation.id}
           items={payments}
