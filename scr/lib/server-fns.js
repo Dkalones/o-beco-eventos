@@ -73,6 +73,7 @@ export async function saveReservation({ data }) {
     end_time: data.end_time,
     guests,
     status: data.status,
+    space_color: /^#[0-9A-Fa-f]{6}$/.test(data.space_color || "") ? data.space_color : "#2563EB",
     services: data.services || [],
     price: Number(data.price) || 0,
     due_date: data.due_date || "",
