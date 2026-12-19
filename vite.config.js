@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -24,6 +25,10 @@ const BROWSER_PREBUNDLE = [
 ];
 
 export default defineConfig({
+  resolve: {
+    // The application source directory is "scr"; keep the @ alias aligned with it.
+    alias: { "@": fileURLToPath(new URL("./scr", import.meta.url)) },
+  },
   optimizeDeps: { include: [...PREBUNDLE, ...BROWSER_PREBUNDLE] },
   environments: {
     ssr: {
@@ -34,7 +39,6 @@ export default defineConfig({
     },
   },
   plugins: [
-    // This repository stores the application source in "scr" (not the default "src").
     tanstackStart({ srcDirectory: "scr" }),
     nitro(),
     react(),
