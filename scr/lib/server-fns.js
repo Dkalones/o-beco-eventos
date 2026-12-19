@@ -1,4 +1,3 @@
-
 const STATUSES = [
   "pre_reserva",
   "aguardando_sinal",
@@ -23,18 +22,94 @@ const overlaps = (a, b, bufferHours) => {
   );
 };
 
-// Creates or updates a reservation, refusing overlaps in the same space and
-// respecting the space capacity and the clean-up interval between events.
 import db from "@/api/base44Client";
 
-export async function saveReservation({data}) {
-  const space=await db.entities.Space.get(data.space_id); if(!space)return {ok:false,error:"Espaço não encontrado."};
-  const guests=Number(data.guests)||0; if(space.capacity&&guests>space.capacity)return {ok:false,error:`${space.name} comporta até ${space.capacity} convidados.`};
-  if(BLOCKING.includes(data.status)){const sameDay=await db.entities.Reservation.filter({space_id:data.space_id,date:data.date},{limit:500});const conflict=sameDay.find(item=>item.id!==data.id&&BLOCKING.includes(item.status)&&overlaps(data,item,space.buffer_hours));if(conflict)return {ok:false,conflict:true,error:`Conflito de agenda: "${conflict.title}" já ocupa ${space.name} neste horário.`};}
-  const payload={title:data.title,event_type:data.event_type||"Outro",space_id:data.space_id,space_name:space.name,client_id:data.client_id||"",client_name:data.client_name||"",client_phone:data.client_phone||"",date:data.date,start_time:data.start_time,end_time:data.end_time,guests,status:data.status,services:data.services||[],price:Number(data.price)||0,due_date:data.due_date||"",margin:Number(data.margin)||0,notes:data.notes||""};
-  const reservation=data.id?await db.entities.Reservation.update(data.id,payload):await db.entities.Reservation.create(payload);return {ok:true,reservation};
-}
-export async function listTeam(){const users=await db.entities.User.list();return users.map(({id,full_name,username,role,team_access})=>({id,full_name:full_name||"",username:username||"",role:role||"user",team_access:team_access===true}));}
-export async function setTeamAccess({data}){const current=await db.auth.me();if(current?.role!=="admin")throw new Error("Apenas o administrador pode alterar acessos.");if(data.id===current.id)return {ok:false,error:"Você não pode alterar o seu próprio acesso."};const target=await db.entities.User.get(data.id);if(!target)return {ok:false,error:"Usuário não encontrado."};if(target.role==="admin")return {ok:false,error:"Administradores já têm acesso total."};await db.entities.User.update(data.id,{team_access:data.team_access});return {ok:true};}
-export async function sendPaymentReminders(){return {ok:false,sent:0,alerts:0,error:"Envio de e-mails indisponível sem um serviço externo de e-mail."};}
+// A reservation can occupy one or several spaces. Every occupied space is
+// validated server-side so the calendar cannot double-book it.
+export async function saveReservation({ data }) {
+  const requestedIds = [...new Set((data.space_ids || [data.space_id]).filter(Boolean))];
+  if (requestedIds.length === 0) return { ok: false, error: "Escolha pelo menos um espaço." };
 
+  const spaces = await Promise.all(requestedIds.map((id) => db.entities.Space.get(id)));
+  if (spaces.some((space) => !space || space.active === false)) {
+    return { ok: false, error: "Um dos espaços selecionados não está disponível ou foi desativado." };
+  }
+
+  const guests = Number(data.guests) || 0;
+  const capacity = spaces.reduce((sum, space) => sum + (Number(space.capacity) || 0), 0);
+  if (capacity > 0 && guests > capacity) {
+    return { ok: false, error: `Os espaços selecionados comportam ${capacity} convidados, mas o evento precisa acomodar ${guests}.` };
+  }
+
+  if (BLOCKING.includes(data.status)) {
+    const result = await db.entities.Reservation.filter({ date: data.date }, { limit: 500 });
+    const sameDay = result.items ?? result;
+    const selected = new Set(requestedIds);
+    for (const item of sameDay) {
+      if (item.id === data.id || !BLOCKING.includes(item.status)) continue;
+      const occupied = item.space_ids?.length ? item.space_ids : [item.space_id].filter(Boolean);
+      const shared = occupied.filter((id) => selected.has(id));
+      if (shared.length === 0) continue;
+      const conflictingSpace = spaces.find((space) => shared.includes(space.id));
+      if (conflictingSpace && overlaps(data, item, conflictingSpace.buffer_hours)) {
+        return {
+          ok: false,
+          conflict: true,
+          error: `Conflito de agenda: "${item.title}" já ocupa ${conflictingSpace.name} neste horário. Escolha outro horário ou espaços livres.`,
+        };
+      }
+    }
+  }
+
+  const primary = spaces.find((space) => space.id === data.space_id) || spaces[0];
+  const payload = {
+    title: data.title,
+    event_type: data.event_type || "Outro",
+    space_id: primary.id,
+    space_ids: requestedIds,
+    space_name: spaces.map((space) => space.name).join(" + "),
+    client_id: data.client_id || "",
+    client_name: data.client_name || "",
+    client_phone: data.client_phone || "",
+    date: data.date,
+    start_time: data.start_time,
+    end_time: data.end_time,
+    guests,
+    status: data.status,
+    services: data.services || [],
+    price: Number(data.price) || 0,
+    due_date: data.due_date || "",
+    margin: Number(data.margin) || 0,
+    notes: data.notes || "",
+  };
+  const reservation = data.id
+    ? await db.entities.Reservation.update(data.id, payload)
+    : await db.entities.Reservation.create(payload);
+  return { ok: true, reservation };
+}
+
+export async function listTeam() {
+  const users = await db.entities.User.list();
+  return users.map(({ id, full_name, username, role, team_access }) => ({
+    id,
+    full_name: full_name || "",
+    username: username || "",
+    role: role || "user",
+    team_access: team_access === true,
+  }));
+}
+
+export async function setTeamAccess({ data }) {
+  const current = await db.auth.me();
+  if (current?.role !== "admin") throw new Error("Apenas o administrador pode alterar acessos.");
+  if (data.id === current.id) return { ok: false, error: "Você não pode alterar o seu próprio acesso." };
+  const target = await db.entities.User.get(data.id);
+  if (!target) return { ok: false, error: "Usuário não encontrado." };
+  if (target.role === "admin") return { ok: false, error: "Administradores já têm acesso total." };
+  await db.entities.User.update(data.id, { team_access: data.team_access });
+  return { ok: true };
+}
+
+export async function sendPaymentReminders() {
+  return { ok: false, sent: 0, alerts: 0, error: "Envio de e-mails indisponível sem um serviço externo de e-mail." };
+}
