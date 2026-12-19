@@ -58,6 +58,10 @@ export default function CostPickerDialog({ open, onOpenChange, reservationId, ad
             Adicionar custos previstos
           </DialogTitle>
         </DialogHeader>
+        <div className="rounded-xl bg-[#F8FAFC] p-3">
+          <p className="text-[12px] font-semibold text-foreground">Escolha o que será necessário para este evento</p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">Selecione os itens da biblioteca. Depois, na tabela do orçamento, ajuste a quantidade e o preço unitário conforme o tamanho e as necessidades da festa. Você pode adicionar vários itens.</p>
+        </div>
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
@@ -96,7 +100,7 @@ export default function CostPickerDialog({ open, onOpenChange, reservationId, ad
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-foreground">{item.name}</p>
                     <p className="truncate text-[11.5px] text-muted-foreground">
-                      {item.category} · {item.unit || "un"} · ref. {brl(item.reference_price)}
+                      {item.category} · unidade: {item.unit || "un"} · preço de referência: {brl(item.reference_price)}
                     </p>
                   </div>
                   <Button
