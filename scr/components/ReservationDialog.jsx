@@ -32,6 +32,29 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+const COLOR_OPTIONS = [
+  { name: "Azul", value: "#2563EB" },
+  { name: "Azul-marinho", value: "#1E40AF" },
+  { name: "Ciano", value: "#0891B2" },
+  { name: "Turquesa", value: "#0D9488" },
+  { name: "Verde", value: "#16A34A" },
+  { name: "Verde-escuro", value: "#15803D" },
+  { name: "Lima", value: "#65A30D" },
+  { name: "Amarelo", value: "#EAB308" },
+  { name: "Laranja", value: "#EA580C" },
+  { name: "Coral", value: "#F97316" },
+  { name: "Vermelho", value: "#DC2626" },
+  { name: "Rosa", value: "#DB2777" },
+  { name: "Magenta", value: "#C026D3" },
+  { name: "Roxo", value: "#9333EA" },
+  { name: "Violeta", value: "#7C3AED" },
+  { name: "Marrom", value: "#92400E" },
+  { name: "Cinza", value: "#64748B" },
+  { name: "Grafite", value: "#334155" },
+  { name: "Preto", value: "#171717" },
+  { name: "Dourado", value: "#B88716" },
+];
+
 const EMPTY = {
   title: "",
   event_type: EVENT_TYPES[0],
@@ -67,6 +90,7 @@ export default function ReservationDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [busySlots, setBusySlots] = useState([]);
+  const [showMoreColors, setShowMoreColors] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -435,30 +459,45 @@ export default function ReservationDialog({
             <div className="sm:col-span-2 rounded-xl border border-border p-3">
               <Label className="field-label">Cor na agenda</Label>
               <p className="mt-1 text-[11.5px] text-muted-foreground">
-                Escolha livremente a cor que identifica este evento no calendário.
+                Escolha uma cor para identificar este evento. Você pode trocar quando quiser.
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <input
-                  type="color"
-                  aria-label="Escolher cor do evento"
-                  value={form.space_color}
-                  onChange={(e) => update({ space_color: e.target.value })}
-                  className="h-10 w-14 cursor-pointer rounded-lg border border-border bg-white p-1"
-                />
-                <div className="flex items-center gap-2">
-                  <span className="h-7 w-7 rounded-md border border-black/10" style={{ backgroundColor: form.space_color }} />
-                  <Input
-                    aria-label="Código hexadecimal da cor"
-                    value={form.space_color}
-                    onChange={(e) => update({ space_color: e.target.value })}
-                    onBlur={() => {
-                      if (!/^#[0-9A-Fa-f]{6}$/.test(form.space_color)) update({ space_color: "#2563EB" });
-                    }}
-                    className="h-9 w-28 font-mono text-xs uppercase"
-                    maxLength={7}
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                {COLOR_OPTIONS.slice(0, showMoreColors ? COLOR_OPTIONS.length : 10).map((color) => {
+                  const selected = form.space_color?.toLowerCase() === color.value.toLowerCase();
+                  return (
+                    <button
+                      key={color.value}
+                      type="button"
+                      title={color.name}
+                      aria-label={`Selecionar cor ${color.name}`}
+                      aria-pressed={selected}
+                      onClick={() => update({ space_color: color.value })}
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${selected ? "ring-2 ring-foreground ring-offset-2" : "ring-1 ring-black/10"}`}
+                      style={{ backgroundColor: color.value }}
+                    >
+                      {selected ? <span className="h-2.5 w-2.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.45)]" /> : null}
+                    </button>
+                  );
+                })}
+                {!COLOR_OPTIONS.some((color) => color.value.toLowerCase() === String(form.space_color || "").toLowerCase()) ? (
+                  <span
+                    title="Cor atualmente salva"
+                    aria-label="Cor atualmente salva"
+                    className="h-9 w-9 rounded-full ring-2 ring-foreground ring-offset-2"
+                    style={{ backgroundColor: form.space_color || "#2563EB" }}
                   />
-                </div>
-                <span className="text-[11px] text-muted-foreground">Prévia da cor usada na agenda</span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setShowMoreColors((value) => !value)}
+                  className="rounded-full border border-dashed border-border px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  {showMoreColors ? "Mostrar menos" : "Mais cores"}
+                </button>
+              </div>
+              <div className="mt-3 flex items-center gap-2 text-[11px] text-muted-foreground">
+                <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ backgroundColor: form.space_color || "#2563EB" }} />
+                Cor selecionada
               </div>
             </div>
 
