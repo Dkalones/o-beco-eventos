@@ -7,14 +7,43 @@ import { brl } from "@/lib/format";
 import CostPickerDialog from "@/components/reservation/CostPickerDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 
 export default function BudgetSection({ reservation, items, onChange }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [margin, setMargin] = useState(reservation.margin ?? 30);
+  const [installmentsEnabled, setInstallmentsEnabled] = useState(
+    reservation.installments_enabled === true,
+  );
+  const [installmentsCount, setInstallmentsCount] = useState(
+    reservation.installments_count ?? 3,
+  );
+  const [installmentFee, setInstallmentFee] = useState(
+    reservation.installment_fee_percent ?? 0,
+  );
 
-  const total = items.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0), 0);
+  const total = items.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0),
+    0,
+  );
   const marginValue = Math.min(99, Math.max(0, Number(margin) || 0));
-  const suggested = marginValue >= 99 ? total : total / (1 - marginValue / 100);
+  const feeValue = installmentsEnabled
+    ? Math.min(99, Math.max(0, Number(installmentFee) || 0))
+    : 0;
+  // First calculate the sale price needed to achieve the chosen margin.
+  // Then gross it up so the amount left after the card/installment fee
+  // still covers that target. The fee is the TOTAL fee, not monthly interest.
+  const targetRevenue = total / (1 - marginValue / 100);
+  const suggested = targetRevenue / (1 - feeValue / 100);
+  const feeAmount = suggested - targetRevenue;
+  const installmentValue = suggested / Math.max(1, Number(installmentsCount) || 1);
+
+  const pricingSettings = {
+    margin: marginValue,
+    installments_enabled: installmentsEnabled,
+    installments_count: Math.max(1, Number(installmentsCount) || 1),
+    installment_fee_percent: feeValue,
+  };
 
   const patchItem = async (item, patch) => {
     await db.entities.BudgetItem.update(item.id, patch);
@@ -27,14 +56,14 @@ export default function BudgetSection({ reservation, items, onChange }) {
   };
 
   const applyMargin = async () => {
-    await db.entities.Reservation.update(reservation.id, { margin: marginValue });
+    await db.entities.Reservation.update(reservation.id, pricingSettings);
     onChange();
   };
 
   const useSuggested = async () => {
     await db.entities.Reservation.update(reservation.id, {
+      ...pricingSettings,
       price: Math.round(suggested * 100) / 100,
-      margin: marginValue,
     });
     onChange();
   };
@@ -47,7 +76,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
             Orçamento previsto
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Custos levantados antes de fechar o preço do evento.
+            Custos, margem de lucro e condições de pagamento do evento.
           </p>
         </div>
         <Button
@@ -131,7 +160,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
         </p>
       ) : null}
 
-      <div className="mt-4 grid gap-3 rounded-xl bg-[#F8FAFC] p-4 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 rounded-xl bg-[#F8FAFC] p-4 sm:grid-cols-2">
         <div>
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
             Custo total
@@ -140,9 +169,9 @@ export default function BudgetSection({ reservation, items, onChange }) {
         </div>
         <div>
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-            Margem desejada
+            Margem de lucro desejada
           </p>
-          <div className="mt-1.5 flex items-center gap-1.5">
+          <div className="mt-1.5 flex items-center gap-2">
             <Input
               type="number"
               min="0"
@@ -151,16 +180,104 @@ export default function BudgetSection({ reservation, items, onChange }) {
               value={margin}
               onChange={(event) => setMargin(event.target.value)}
               onBlur={applyMargin}
-              className="h-8 w-[76px] text-right text-[12.5px]"
+              className="h-9 w-24 text-right text-[12.5px]"
             />
             <span className="text-[12px] text-muted-foreground">%</span>
+            <span className="text-[11px] text-muted-foreground">sobre o preço de venda</span>
           </div>
         </div>
+      </div>
+
+      <div className="mt-4 rounded-xl border border-border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[13px] font-semibold text-foreground">Pagamento parcelado</p>
+            <p className="mt-0.5 text-[11.5px] text-muted-foreground">
+              Ajuste o preço para absorver a taxa cobrada pela operadora.
+            </p>
+          </div>
+          <Switch
+            checked={installmentsEnabled}
+            onCheckedChange={(checked) => {
+              setInstallmentsEnabled(checked);
+              setTimeout(() => {
+                db.entities.Reservation.update(reservation.id, {
+                  ...pricingSettings,
+                  installments_enabled: checked,
+                }).then(onChange);
+              }, 0);
+            }}
+          />
+        </div>
+        {installmentsEnabled ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="field-label">Quantidade de parcelas</label>
+              <Input
+                type="number"
+                min="2"
+                max="48"
+                step="1"
+                value={installmentsCount}
+                onChange={(event) => setInstallmentsCount(event.target.value)}
+                onBlur={applyMargin}
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <label className="field-label">Taxa total do parcelamento (%)</label>
+              <Input
+                type="number"
+                min="0"
+                max="99"
+                step="0.01"
+                value={installmentFee}
+                onChange={(event) => setInstallmentFee(event.target.value)}
+                onBlur={applyMargin}
+                className="mt-1"
+              />
+            </div>
+          </div>
+        ) : null}
+        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+          Informe a taxa total informada pela operadora para essa quantidade de parcelas. O cálculo
+          não presume uma taxa de cartão.
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-3 rounded-xl bg-[#F8FAFC] p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            Preço sem taxa
+          </p>
+          <p className="num mt-1.5 text-[16px] text-foreground">{brl(targetRevenue)}</p>
+        </div>
+        {installmentsEnabled ? (
+          <>
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                Taxa estimada
+              </p>
+              <p className="num mt-1.5 text-[16px] text-foreground">{brl(feeAmount)}</p>
+            </div>
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                Valor por parcela
+              </p>
+              <p className="num mt-1.5 text-[16px] text-foreground">
+                {brl(installmentValue)}
+              </p>
+              <p className="text-[10.5px] text-muted-foreground">
+                em {Math.max(1, Number(installmentsCount) || 1)} vezes
+              </p>
+            </div>
+          </>
+        ) : null}
         <div>
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
             Preço sugerido
           </p>
-          <p className="num mt-1.5 text-[18px] text-[#2563EB]">{brl(suggested)}</p>
+          <p className="num mt-1.5 text-[18px] font-semibold text-[#2563EB]">{brl(suggested)}</p>
         </div>
       </div>
 
@@ -175,7 +292,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
           onClick={useSuggested}
           disabled={items.length === 0}
         >
-          Usar preço sugerido
+          Aplicar preço sugerido
         </Button>
       </div>
 
