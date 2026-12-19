@@ -105,16 +105,16 @@ export default function ReservationDialog({
     });
   }, [open, reservation, defaultDate, defaultStart]);
 
-  // Events already booked in this space on this day, so several events per day are easy to fit.
+  // Load every reservation for the selected day because one event may occupy multiple spaces.
   useEffect(() => {
-    if (!open || !form.space_id || !form.date) {
+    if (!open || !form.date) {
       setBusySlots([]);
       return;
     }
     let cancelled = false;
     db.entities.Reservation.filter(
-      { space_id: form.space_id, date: form.date },
-      { limit: 50, sort: "start_time" },
+      { date: form.date },
+      { limit: 500, sort: "start_time" },
     )
       .then((result) => {
         if (cancelled) return;
@@ -165,7 +165,8 @@ export default function ReservationDialog({
           id: reservation?.id,
           title: form.title.trim(),
           event_type: form.event_type,
-          space_id: form.space_id,
+          space_id: form.space_ids[0] || form.space_id,
+          space_ids: form.space_ids,
           client_id: form.client_id,
           client_name: form.client_name.trim(),
           client_phone: form.client_phone.trim(),
@@ -241,9 +242,12 @@ export default function ReservationDialog({
                 const selectedCapacity = selected.reduce((sum, space) => sum + (Number(space.capacity) || 0), 0);
                 const fits = activeSpaces.filter((space) => (Number(space.capacity) || 0) >= needed && needed > 0)
                   .sort((a, b) => (Number(a.capacity) || 0) - (Number(b.capacity) || 0));
+                const hasTimeConflict = busySlots.some((slot) => slot.id !== reservation?.id && BLOCKING_STATUSES.includes(slot.status) &&
+                  Number(String(form.start_time).replace(":", "")) < Number(String(slot.end_time).slice(0,5).replace(":","")) &&
+                  Number(String(slot.start_time).slice(0,5).replace(":","")) < Number(String(form.end_time).replace(":","")));
                 const busyIds = new Set(busySlots.filter((slot) => slot.id !== reservation?.id && BLOCKING_STATUSES.includes(slot.status) &&
                   Number(String(form.start_time).replace(":", "")) < Number(String(slot.end_time).slice(0,5).replace(":","")) &&
-                  Number(String(slot.start_time).slice(0,5).replace(":","")) < Number(String(form.end_time).replace(":","")))
+                  Number(String(slot.start_time).slice(0,5).replace(":","")))
                   .flatMap((slot) => slot.space_ids?.length ? slot.space_ids : [slot.space_id]));
                 const suggestedSingle = fits.find((space) => !busyIds.has(space.id));
                 const suggestedCombo = (() => {
@@ -273,6 +277,10 @@ export default function ReservationDialog({
                           Usar esta sugestão
                         </button>
                       </div>
+                    ) : hasTimeConflict ? (
+                      <p className="mt-3 rounded-lg bg-[#FEF2F2] p-3 text-[11.5px] text-[#991B1B]">
+                        Já existe outro evento marcado para esse horário. Para evitar sobreposição na agenda, escolha um horário diferente.
+                      </p>
                     ) : needed > 0 ? (
                       <p className="mt-3 rounded-lg bg-[#FFF7ED] p-3 text-[11.5px] text-[#9A3412]">
                         Não há combinação de espaços livres com capacidade suficiente neste horário. Tente outro horário ou reduza a quantidade de convidados.
