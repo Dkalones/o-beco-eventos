@@ -242,9 +242,6 @@ export default function ReservationDialog({
                 const selectedCapacity = selected.reduce((sum, space) => sum + (Number(space.capacity) || 0), 0);
                 const fits = activeSpaces.filter((space) => (Number(space.capacity) || 0) >= needed && needed > 0)
                   .sort((a, b) => (Number(a.capacity) || 0) - (Number(b.capacity) || 0));
-                const hasTimeConflict = busySlots.some((slot) => slot.id !== reservation?.id && BLOCKING_STATUSES.includes(slot.status) &&
-                  Number(String(form.start_time).replace(":", "")) < Number(String(slot.end_time).slice(0,5).replace(":","")) &&
-                  Number(String(slot.start_time).slice(0,5).replace(":","")) < Number(String(form.end_time).replace(":","")));
                 const toMinutes = (time) => {
                   const [hours, minutes] = String(time || "0:0").slice(0, 5).split(":").map(Number);
                   return (hours || 0) * 60 + (minutes || 0);
