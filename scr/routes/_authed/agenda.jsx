@@ -108,9 +108,10 @@ function AgendaPage() {
     }
   }, [search.novo, search.data, navigate]);
 
-  const visible = reservations.filter(
-    (item) => !hiddenSpaces[item.space_id] && !hiddenStatuses[item.status],
-  );
+  const visible = reservations.filter((item) => {
+    const occupiedSpaceIds = item.space_ids?.length ? item.space_ids : [item.space_id].filter(Boolean);
+    return occupiedSpaceIds.some((id) => !hiddenSpaces[id]) && !hiddenStatuses[item.status];
+  });
 
   const activeFilters =
     Object.values(hiddenSpaces).filter(Boolean).length +
