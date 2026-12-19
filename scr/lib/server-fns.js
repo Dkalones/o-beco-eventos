@@ -38,7 +38,7 @@ export async function saveReservation({ data }) {
     const selected = new Set(requestedIds);
     for (const item of sameDay) {
       if (item.id === data.id || !BLOCKING.includes(item.status)) continue;
-      if (overlaps(data, item, 0)) {
+      if (data.status !== "bloqueada" && item.status !== "bloqueada" && overlaps(data, item, 0)) {
         return {
           ok: false,
           conflict: true,
