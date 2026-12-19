@@ -97,6 +97,7 @@ function ReservationDetailPage() {
         title: reservation.title,
         event_type: reservation.event_type,
         space_id: reservation.space_id,
+        space_ids: reservation.space_ids?.length ? reservation.space_ids : [reservation.space_id].filter(Boolean),
         client_id: reservation.client_id,
         client_name: reservation.client_name,
         client_phone: reservation.client_phone,
@@ -295,11 +296,11 @@ function ReservationDetailPage() {
 
             <div className="rounded-xl bg-[#F8FAFC] p-3">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                Valor do evento
+                {Number(reservation.price) > 0 ? "Valor definido para o evento" : "Valor a definir"}
               </p>
-              <p className="num mt-1 text-[18px] text-[#2563EB]">{brl(reservation.price)}</p>
+              <p className="num mt-1 text-[18px] text-[#2563EB]">{Number(reservation.price) > 0 ? brl(reservation.price) : "A calcular"}</p>
               <p className="mt-1 text-[11.5px] text-muted-foreground">
-                Vencimento do saldo: {fmtDay(reservation.due_date || reservation.date)}
+                O preço será calculado no orçamento após o lançamento dos custos.
               </p>
             </div>
           </div>
