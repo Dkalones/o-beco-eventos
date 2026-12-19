@@ -1,12 +1,3 @@
-const STATUSES = [
-  "pre_reserva",
-  "aguardando_sinal",
-  "confirmada",
-  "concluida",
-  "cancelada",
-  "bloqueada",
-];
-
 const BLOCKING = ["pre_reserva", "aguardando_sinal", "confirmada", "concluida", "bloqueada"];
 
 const toMinutes = (time) => {
