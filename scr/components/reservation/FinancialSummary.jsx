@@ -8,12 +8,12 @@ export default function FinancialSummary({ price, budgetTotal, expensesTotal, pa
   const real = (price || 0) - expensesTotal;
 
   const items = [
-    { label: "Valor do evento", value: brl(price), accent: true },
+    { label: "Valor do evento", value: price > 0 ? brl(price) : "A calcular", accent: true },
     { label: "Custo previsto", value: brl(budgetTotal) },
     { label: "Custo real", value: brl(expensesTotal) },
     { label: "Recebido", value: brl(paymentsTotal) },
-    { label: "A receber", value: brl(pending), color: pending > 0 ? "#EA580C" : "#15803D" },
-    { label: "Resultado real", value: brl(real), color: tone(real) },
+    { label: "A receber", value: price > 0 ? brl(pending) : "A definir", color: pending > 0 ? "#EA580C" : "#15803D" },
+    { label: "Resultado real", value: price > 0 ? brl(real) : "A calcular", color: tone(real) },
   ];
 
   return (
@@ -43,7 +43,7 @@ export default function FinancialSummary({ price, budgetTotal, expensesTotal, pa
         <span>
           Lucro estimado:{" "}
           <strong className="font-semibold" style={{ color: tone(estimated) }}>
-            {brl(estimated)}
+            {price > 0 ? brl(estimated) : "A calcular"}
           </strong>
         </span>
       </div>
