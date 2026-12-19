@@ -245,10 +245,20 @@ export default function ReservationDialog({
                 const hasTimeConflict = busySlots.some((slot) => slot.id !== reservation?.id && BLOCKING_STATUSES.includes(slot.status) &&
                   Number(String(form.start_time).replace(":", "")) < Number(String(slot.end_time).slice(0,5).replace(":","")) &&
                   Number(String(slot.start_time).slice(0,5).replace(":","")) < Number(String(form.end_time).replace(":","")));
-                const busyIds = new Set(busySlots.filter((slot) => slot.id !== reservation?.id && BLOCKING_STATUSES.includes(slot.status) &&
-                  Number(String(form.start_time).replace(":", "")) < Number(String(slot.end_time).slice(0,5).replace(":","")) &&
-                  Number(String(slot.start_time).slice(0,5).replace(":","")))
-                  .flatMap((slot) => slot.space_ids?.length ? slot.space_ids : [slot.space_id]));
+                const toMinutes = (time) => {
+                  const [hours, minutes] = String(time || "0:0").slice(0, 5).split(":").map(Number);
+                  return (hours || 0) * 60 + (minutes || 0);
+                };
+                const overlappingSlots = busySlots.filter((slot) =>
+                  slot.id !== reservation?.id &&
+                  BLOCKING_STATUSES.includes(slot.status) &&
+                  toMinutes(form.start_time) < toMinutes(slot.end_time) &&
+                  toMinutes(slot.start_time) < toMinutes(form.end_time)
+                );
+                const hasTimeConflict = overlappingSlots.length > 0;
+                const busyIds = new Set(overlappingSlots.flatMap((slot) =>
+                  slot.space_ids?.length ? slot.space_ids : [slot.space_id]
+                ));
                 const suggestedSingle = fits.find((space) => !busyIds.has(space.id));
                 const suggestedCombo = (() => {
                   if (suggestedSingle || needed <= 0) return [];
