@@ -55,6 +55,7 @@ export default function DuplicateDialog({ open, onOpenChange, reservation, budge
           end_time: String(reservation.end_time || "23:00").slice(0, 5),
           guests: Number(reservation.guests) || 0,
           status: "pre_reserva",
+          space_color: reservation.space_color || "#2563EB",
           services: reservation.services || [],
           price: Number(reservation.price) || 0,
           due_date: "",
