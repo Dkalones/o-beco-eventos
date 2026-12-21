@@ -20,7 +20,7 @@ function encode(value) {
     .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-function decode(value) {
+function encodeBytes(bytes) {\n  return btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");\n}\n\nfunction decode(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
   return new TextDecoder().decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0)));
