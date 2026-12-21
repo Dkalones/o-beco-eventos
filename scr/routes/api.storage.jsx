@@ -5,9 +5,7 @@ const DATA_PATH = "obeco-eventos/data.json";
 const COOKIE = "obeco_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const emptyDb = () => ({ users: [], entities: {} });
-
-const json = (data, status = 200, headers = {}) =>
-  Response.json(data, { status, headers });
+const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers });
 
 function safeUser(user) {
   if (!user) return null;
@@ -15,15 +13,20 @@ function safeUser(user) {
   return { id, username, full_name, role, team_access: team_access === true };
 }
 
-function encode(value) {
+function encodeText(value) {
   return btoa(String.fromCharCode(...new TextEncoder().encode(value)))
     .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-function encodeBytes(bytes) {\n  return btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");\n}\n\nfunction decode(value) {
+function encodeBytes(bytes) {
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function decodeText(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
-  return new TextDecoder().decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0)));
+  return new TextDecoder().decode(Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)));
 }
 
 async function hmacKey() {
@@ -33,7 +36,7 @@ async function hmacKey() {
 }
 
 async function createSession(userId) {
-  const payload = encode(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS }));
+  const payload = encodeText(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS }));
   const signature = await crypto.subtle.sign("HMAC", await hmacKey(), new TextEncoder().encode(payload));
   return payload + "." + encodeBytes(new Uint8Array(signature));
 }
@@ -45,10 +48,12 @@ async function sessionUser(request, db) {
   try {
     const [payload, signature] = token.split(".");
     if (!payload || !signature) return null;
-    const signatureText = atob(signature.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - signature.length % 4) % 4));\n    const bytes = Uint8Array.from(signatureText, (c) => c.charCodeAt(0));
-    const valid = await crypto.subtle.verify("HMAC", await hmacKey(), bytes, new TextEncoder().encode(payload));
+    const normalized = signature.replace(/-/g, "+").replace(/_/g, "/");
+    const signatureText = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+    const signatureBytes = Uint8Array.from(signatureText, (char) => char.charCodeAt(0));
+    const valid = await crypto.subtle.verify("HMAC", await hmacKey(), signatureBytes, new TextEncoder().encode(payload));
     if (!valid) return null;
-    const session = JSON.parse(decode(payload));
+    const session = JSON.parse(decodeText(payload));
     if (session.exp < Math.floor(Date.now() / 1000)) return null;
     return db.users.find((user) => user.id === session.sub) || null;
   } catch {
@@ -57,19 +62,17 @@ async function sessionUser(request, db) {
 }
 
 function sessionCookie(value, maxAge = SESSION_SECONDS) {
-  return `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+  return \`\${COOKIE}=\${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=\${maxAge}\`;
 }
 
 async function readDatabase() {
-  try {
-    const result = await get(DATA_PATH, { access: "private", useCache: false });
-    if (!result || result.statusCode !== 200) return emptyDb();
-    const parsed = JSON.parse(await new Response(result.stream).text());
-    return { users: Array.isArray(parsed.users) ? parsed.users : [], entities: parsed.entities && typeof parsed.entities === "object" ? parsed.entities : {} };
-  } catch (error) {
-    if (String(error).includes("BLOB_READ_WRITE_TOKEN")) throw error;
-    return emptyDb();
-  }
+  const result = await get(DATA_PATH, { access: "private", useCache: false });
+  if (!result) return emptyDb();
+  const parsed = JSON.parse(await new Response(result.stream).text());
+  return {
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    entities: parsed.entities && typeof parsed.entities === "object" ? parsed.entities : {},
+  };
 }
 
 async function writeDatabase(db) {
@@ -92,7 +95,7 @@ async function passwordMatches(password, user) {
 
 async function importLegacyIfEmpty(db, snapshot, username, password) {
   if (db.users.length || !snapshot || !Array.isArray(snapshot.users) || !snapshot.users.length) return false;
-  const legacyUser = snapshot.users.find((user) => user.username === String(username || "").trim().toLowerCase());
+  const legacyUser = snapshot.users.find((user) => user.username === username);
   if (!legacyUser || !(await passwordMatches(password, legacyUser))) return false;
   db.users = snapshot.users;
   db.entities = snapshot.entities && typeof snapshot.entities === "object" ? snapshot.entities : {};
@@ -142,77 +145,68 @@ async function handlePost(request) {
     return json({ user: safeUser(user) }, 201, { "Set-Cookie": sessionCookie(token) });
   }
 
-  if (action === "logout") {
-    return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
-  }
+  if (action === "logout") return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
 
   const user = await sessionUser(request, db);
   if (!user) return json({ error: "Sessão expirada. Entre novamente." }, 401);
 
-  if (action === "entity") {
-    const name = normalizeEntity(body.entity);
-    const rows = db.entities[name] || [];
-    const args = body.args || {};
-    let result;
+  if (action !== "entity") return json({ error: "Ação inválida." }, 400);
+  const name = normalizeEntity(body.entity);
+  const rows = db.entities[name] || [];
+  const args = body.args || {};
+  let result;
 
-    if (body.method === "list") {
-      result = [...rows];
-      if (args.sort) {
-        const key = String(args.sort).replace(/^-/, "");
-        const direction = String(args.sort).startsWith("-") ? -1 : 1;
-        result.sort((a, b) => String(a[key] ?? "").localeCompare(String(b[key] ?? "")) * direction);
-      }
-      if (args.limit) result = result.slice(0, Math.max(0, Math.min(Number(args.limit) || 0, 1000)));
-    } else if (body.method === "filter") {
-      result = rows.filter((row) => Object.entries(args.criteria || {}).every(([key, value]) =>
+  if (body.method === "list" || body.method === "filter") {
+    result = [...rows];
+    if (body.method === "filter") {
+      result = result.filter((row) => Object.entries(args.criteria || {}).every(([key, value]) =>
         value && typeof value === "object" && !Array.isArray(value)
           ? Object.entries(value).every(([operator, expected]) => operator === "$gte" ? row[key] >= expected : operator === "$lte" ? row[key] <= expected : row[key] === expected)
           : row[key] === value
       ));
-      if (args.sort) {
-        const key = String(args.sort).replace(/^-/, "");
-        const direction = String(args.sort).startsWith("-") ? -1 : 1;
-        result.sort((a, b) => String(a[key] ?? "").localeCompare(String(b[key] ?? "")) * direction);
-      }
-      if (args.limit) result = result.slice(0, Math.max(0, Math.min(Number(args.limit) || 0, 1000)));
-    } else if (body.method === "get") {
-      result = rows.find((row) => row.id === args.id) || null;
-    } else if (body.method === "create") {
-      const record = { ...args.data, id: args.data?.id || crypto.randomUUID(), created_date: new Date().toISOString() };
-      db.entities[name] = [...rows, record];
-      if (name === "User") db.users.push(record);
-      await writeDatabase(db);
-      result = record;
-    } else if (body.method === "update") {
-      const index = rows.findIndex((row) => row.id === args.id);
-      if (index < 0) return json({ error: "Registro não encontrado." }, 404);
-      const updated = { ...rows[index], ...args.data, updated_date: new Date().toISOString() };
-      db.entities[name] = rows.map((row, i) => i === index ? updated : row);
-      if (name === "User") db.users = db.users.map((row) => row.id === args.id ? { ...row, ...args.data } : row);
-      await writeDatabase(db);
-      result = updated;
-    } else if (body.method === "delete") {
-      db.entities[name] = rows.filter((row) => row.id !== args.id);
-      if (name === "User") db.users = db.users.filter((row) => row.id !== args.id);
-      await writeDatabase(db);
-      result = true;
-    } else if (body.method === "deleteMany") {
-      const criteria = args.criteria || {};
-      db.entities[name] = rows.filter((row) => !Object.entries(criteria).every(([key, value]) => row[key] === value));
-      await writeDatabase(db);
-      result = true;
-    } else if (body.method === "bulkCreate") {
-      const created = (args.items || []).slice(0, 500).map((item) => ({ ...item, id: item.id || crypto.randomUUID(), created_date: new Date().toISOString() }));
-      db.entities[name] = [...rows, ...created];
-      await writeDatabase(db);
-      result = created;
-    } else {
-      return json({ error: "Operação inválida." }, 400);
     }
-    return json({ result });
+    if (args.sort) {
+      const key = String(args.sort).replace(/^-/, "");
+      const direction = String(args.sort).startsWith("-") ? -1 : 1;
+      result.sort((a, b) => String(a[key] ?? "").localeCompare(String(b[key] ?? "")) * direction);
+    }
+    if (args.limit) result = result.slice(0, Math.max(0, Math.min(Number(args.limit) || 0, 1000)));
+  } else if (body.method === "get") {
+    result = rows.find((row) => row.id === args.id) || null;
+  } else if (body.method === "create") {
+    const record = { ...args.data, id: args.data?.id || crypto.randomUUID(), created_date: new Date().toISOString() };
+    db.entities[name] = [...rows, record];
+    if (name === "User") db.users.push(record);
+    await writeDatabase(db);
+    result = record;
+  } else if (body.method === "update") {
+    const index = rows.findIndex((row) => row.id === args.id);
+    if (index < 0) return json({ error: "Registro não encontrado." }, 404);
+    const updated = { ...rows[index], ...args.data, updated_date: new Date().toISOString() };
+    db.entities[name] = rows.map((row, i) => i === index ? updated : row);
+    if (name === "User") db.users = db.users.map((row) => row.id === args.id ? { ...row, ...args.data } : row);
+    await writeDatabase(db);
+    result = updated;
+  } else if (body.method === "delete") {
+    db.entities[name] = rows.filter((row) => row.id !== args.id);
+    if (name === "User") db.users = db.users.filter((row) => row.id !== args.id);
+    await writeDatabase(db);
+    result = true;
+  } else if (body.method === "deleteMany") {
+    const criteria = args.criteria || {};
+    db.entities[name] = rows.filter((row) => !Object.entries(criteria).every(([key, value]) => row[key] === value));
+    await writeDatabase(db);
+    result = true;
+  } else if (body.method === "bulkCreate") {
+    const created = (args.items || []).slice(0, 500).map((item) => ({ ...item, id: item.id || crypto.randomUUID(), created_date: new Date().toISOString() }));
+    db.entities[name] = [...rows, ...created];
+    await writeDatabase(db);
+    result = created;
+  } else {
+    return json({ error: "Operação inválida." }, 400);
   }
 
-  return json({ error: "Ação inválida." }, 400);
+  return json({ result });
 }
 
 export const Route = createFileRoute("/api/storage")({
@@ -221,8 +215,7 @@ export const Route = createFileRoute("/api/storage")({
       GET: async ({ request }) => {
         try {
           const db = await readDatabase();
-          const user = await sessionUser(request, db);
-          return json({ user: safeUser(user) });
+          return json({ user: safeUser(await sessionUser(request, db)) });
         } catch (error) {
           return json({ error: error.message || "Falha ao consultar sessão." }, 500);
         }
