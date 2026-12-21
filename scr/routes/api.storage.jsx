@@ -6,11 +6,14 @@ import { get, put } from "@vercel/blob";
 // silently select a different store.
 function blobOptions() {
   const storeId = process.env.BLOB_STORE_ID;
-  const oidcToken = process.env.VERCEL_OIDC_TOKEN;
-  if (!storeId || !oidcToken) {
-    throw new Error("A conexão privada do Vercel Blob não está disponível. Confira BLOB_STORE_ID e VERCEL_OIDC_TOKEN na Vercel.");
+  if (!storeId) {
+    throw new Error("BLOB_STORE_ID não está configurado. Reconecte o armazenamento privado do Vercel Blob ao projeto.");
   }
-  return { access: "private", storeId, oidcToken };
+
+  // On Vercel, @vercel/blob resolves the short-lived OIDC credential from
+  // the runtime request context. It is intentionally not exposed as a
+  // regular process.env variable, so do not read or pass it manually.
+  return { access: "private", storeId };
 }
 
 const DATA_PATH = "obeco-eventos/data.json";
