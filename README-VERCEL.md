@@ -13,11 +13,11 @@
 O projeto usa Vercel Blob privado por meio da rota server-side `/api/storage`.
 
 1. Na Vercel, abra **Storage** e conecte o Blob privado ao projeto `o-beco-eventos`.
-2. Confirme que a integração disponibiliza `BLOB_STORE_ID` e que o runtime da Vercel fornece `VERCEL_OIDC_TOKEN`.
-3. Mantenha as variáveis geradas pela integração nos ambientes Production e Preview.
+2. Confirme que a integração disponibiliza `BLOB_STORE_ID` nos ambientes Production e Preview.
+3. Não crie manualmente `VERCEL_OIDC_TOKEN`: a Vercel fornece a credencial OIDC de curta duração ao runtime, e o SDK `@vercel/blob` a resolve automaticamente.
 4. Faça um novo deploy após alterar a conexão.
 
-O código passa explicitamente `storeId` e `oidcToken` às operações `get` e `put`. Isso evita que um token estático de outro Blob conectado ao mesmo projeto selecione o armazenamento errado.
+O código seleciona explicitamente o `BLOB_STORE_ID` correto e deixa o SDK resolver a credencial OIDC do runtime. Isso evita depender de uma variável que não é exposta como variável comum de ambiente.
 
 ## Publicação
 
