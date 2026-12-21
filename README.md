@@ -23,4 +23,10 @@ Consulte `README-VERCEL.md` para as etapas de publicação.
 
 ## Dados e autenticação
 
-A versão atual usa `localStorage` no navegador para autenticação e dados. Portanto, usuários e registros não são compartilhados entre navegadores/dispositivos e podem ser perdidos ao limpar os dados do navegador. A publicação na Vercel hospeda a aplicação, mas não transforma `localStorage` em banco de dados central. Para uso multiusuário real, é necessário conectar PostgreSQL/Supabase e transferir autenticação e persistência para o servidor.
+A aplicação utiliza uma API server-side em `/api/storage` e o **Vercel Blob privado** para persistir usuários e registros de eventos, reservas, clientes, espaços, pagamentos, despesas e biblioteca de custos. Os dados são compartilhados entre usuários e dispositivos que acessam o mesmo projeto.
+
+A autenticação usa usuário e senha, senha armazenada com PBKDF2 e sessão em cookie HttpOnly. O navegador pode enviar um snapshot dos dados locais antigos no primeiro login para migração da conta; depois da migração, as operações normais são feitas no servidor e persistidas no Blob.
+
+A conexão usa as variáveis geradas pela integração do Blob na Vercel: `BLOB_STORE_ID` e `VERCEL_OIDC_TOKEN` (fornecida pelo runtime da Vercel). Não coloque credenciais Blob em variáveis `VITE_*` nem no código do navegador.
+
+**Importante:** o Vercel Blob é armazenamento de objetos, não um banco relacional. A API atual grava o estado da aplicação em um único arquivo JSON privado. Para uso com muitos usuários escrevendo simultaneamente, será necessário migrar para um banco transacional.
