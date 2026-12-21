@@ -35,7 +35,7 @@ async function hmacKey() {
 async function createSession(userId) {
   const payload = encode(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS }));
   const signature = await crypto.subtle.sign("HMAC", await hmacKey(), new TextEncoder().encode(payload));
-  return payload + "." + encode(String.fromCharCode(...new Uint8Array(signature)));
+  return payload + "." + encodeBytes(new Uint8Array(signature));
 }
 
 async function sessionUser(request, db) {
@@ -45,7 +45,7 @@ async function sessionUser(request, db) {
   try {
     const [payload, signature] = token.split(".");
     if (!payload || !signature) return null;
-    const bytes = Uint8Array.from(decode(signature), (c) => c.charCodeAt(0));
+    const signatureText = atob(signature.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - signature.length % 4) % 4));\n    const bytes = Uint8Array.from(signatureText, (c) => c.charCodeAt(0));
     const valid = await crypto.subtle.verify("HMAC", await hmacKey(), bytes, new TextEncoder().encode(payload));
     if (!valid) return null;
     const session = JSON.parse(decode(payload));
@@ -127,7 +127,7 @@ async function handlePost(request) {
     const password = String(body.password || "");
     const fullName = String(body.full_name || username).trim().slice(0, 100);
     if (!/^[a-z0-9._-]{3,30}$/.test(username)) return json({ error: "Usuário deve ter 3 a 30 caracteres (letras, números, ponto, _ ou -)." }, 400);
-    if (password.length < 8 || password.length > 128) return json({ error: "A senha deve ter entre 8 e 128 caracteres." }, 400);
+    if (password.length < 6 || password.length > 128) return json({ error: "A senha deve ter entre 6 e 128 caracteres." }, 400);
     if (db.users.some((user) => user.username === username)) return json({ error: "Este usuário já existe." }, 409);
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const saltHex = Array.from(salt).map((byte) => byte.toString(16).padStart(2, "0")).join("");
