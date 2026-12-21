@@ -1,6 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { get, put } from "@vercel/blob";
 
+// Force the private store connected to this Vercel project. The project has
+// more than one Blob store connected, so relying on the default token can
+// silently select a different store.
+function blobOptions() {
+  const storeId = process.env.BLOB_STORE_ID;
+  const oidcToken = process.env.VERCEL_OIDC_TOKEN;
+  if (!storeId || !oidcToken) {
+    throw new Error("A conexão privada do Vercel Blob não está disponível. Confira BLOB_STORE_ID e VERCEL_OIDC_TOKEN na Vercel.");
+  }
+  return { access: "private", storeId, oidcToken };
+}
+
 const DATA_PATH = "obeco-eventos/data.json";
 const COOKIE = "obeco_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
@@ -66,8 +78,11 @@ function sessionCookie(value, maxAge = SESSION_SECONDS) {
 }
 
 async function readDatabase() {
-  const result = await get(DATA_PATH, { access: "private", useCache: false });
-  if (!result) return emptyDb();
+  const result = await get(DATA_PATH, { ...blobOptions(), useCache: false });
+  if (!result || result.statusCode === 404) return emptyDb();
+  if (result.statusCode !== 200 || !result.stream) {
+    throw new Error("Não foi possível ler o arquivo de dados do Vercel Blob.");
+  }
   const parsed = JSON.parse(await new Response(result.stream).text());
   return {
     users: Array.isArray(parsed.users) ? parsed.users : [],
@@ -77,7 +92,7 @@ async function readDatabase() {
 
 async function writeDatabase(db) {
   await put(DATA_PATH, JSON.stringify(db), {
-    access: "private",
+    ...blobOptions(),
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json; charset=utf-8",
