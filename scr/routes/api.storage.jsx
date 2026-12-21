@@ -62,7 +62,7 @@ async function sessionUser(request, db) {
 }
 
 function sessionCookie(value, maxAge = SESSION_SECONDS) {
-  return \`\${COOKIE}=\${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=\${maxAge}\`;
+  return COOKIE + "=" + value + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + maxAge;
 }
 
 async function readDatabase() {
