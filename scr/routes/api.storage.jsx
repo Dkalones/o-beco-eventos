@@ -93,13 +93,40 @@ async function passwordMatches(password, user) {
   return hash === user.password_hash;
 }
 
-async function importLegacyIfEmpty(db, snapshot, username, password) {
-  if (db.users.length || !snapshot || !Array.isArray(snapshot.users) || !snapshot.users.length) return false;
-  const legacyUser = snapshot.users.find((user) => user.username === username);
+async function importLegacyUser(db, snapshot, username, password) {
+  if (!snapshot || !Array.isArray(snapshot.users) || !snapshot.users.length) return false;
+
+  const legacyUser = snapshot.users.find(
+    (user) => String(user.username || "").trim().toLowerCase() === username,
+  );
   if (!legacyUser || !(await passwordMatches(password, legacyUser))) return false;
-  db.users = snapshot.users;
-  db.entities = snapshot.entities && typeof snapshot.entities === "object" ? snapshot.entities : {};
-  if (!db.entities.User) db.entities.User = db.users.map(safeUser);
+
+  const alreadyExists = db.users.some(
+    (user) => String(user.username || "").trim().toLowerCase() === username,
+  );
+  if (alreadyExists) return false;
+
+  // Merge the authenticated legacy account without overwriting records already in Blob.
+  // This allows each old profile to migrate on its first successful login, even when
+  // another profile has already initialized the remote database.
+  db.users = [...db.users, legacyUser];
+
+  const legacyEntities =
+    snapshot.entities && typeof snapshot.entities === "object" ? snapshot.entities : {};
+  for (const [name, legacyRows] of Object.entries(legacyEntities)) {
+    if (!Array.isArray(legacyRows)) continue;
+    const currentRows = Array.isArray(db.entities[name]) ? db.entities[name] : [];
+    const currentIds = new Set(currentRows.map((row) => row?.id).filter(Boolean));
+    db.entities[name] = [
+      ...currentRows,
+      ...legacyRows.filter((row) => !row?.id || !currentIds.has(row.id)),
+    ];
+  }
+
+  const userRows = Array.isArray(db.entities.User) ? db.entities.User : [];
+  if (!userRows.some((row) => row.id === legacyUser.id)) {
+    db.entities.User = [...userRows, safeUser(legacyUser)];
+  }
   return true;
 }
 
@@ -115,8 +142,8 @@ async function handlePost(request) {
 
   if (action === "login") {
     const username = String(body.username || "").trim().toLowerCase();
-    const imported = await importLegacyIfEmpty(db, body.legacy, username, String(body.password || ""));
-    const user = db.users.find((item) => item.username === username);
+    const imported = await importLegacyUser(db, body.legacy, username, String(body.password || ""));
+    const user = db.users.find((item) => String(item.username || "").trim().toLowerCase() === username);
     if (!user || !(await passwordMatches(String(body.password || ""), user))) {
       return json({ error: "Usuário ou senha inválidos." }, 401);
     }
