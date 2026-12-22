@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AutoSaveStatus, useAutosave } from "@/hooks/useAutosave";
 
 const EMPTY = { name: "", phone: "", email: "", document: "", notes: "" };
 
@@ -18,6 +19,15 @@ export default function ClientDialog({ open, onOpenChange, client, onSaved }) {
   useEffect(() => {
     if (open) setForm(client ? { ...EMPTY, ...client } : EMPTY);
   }, [open, client]);
+
+  const autosaveStatus = useAutosave({
+    enabled: open && !!client && !!form.name.trim(),
+    value: form,
+    save: (value) => db.entities.Client.update(client.id, {
+      name: value.name, phone: value.phone, email: value.email,
+      document: value.document, notes: value.notes,
+    }),
+  });
 
   const submit = async (event) => {
     event.preventDefault();
@@ -92,6 +102,7 @@ export default function ClientDialog({ open, onOpenChange, client, onSaved }) {
               rows={2}
             />
           </div>
+          {client ? <AutoSaveStatus status={autosaveStatus} /> : null}
           <div className="flex items-center justify-between pt-1">
             {client ? (
               <Button
