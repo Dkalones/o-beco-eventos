@@ -10,6 +10,7 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
   const saveRef = useRef(save);
   const previousRef = useRef(null);
   const versionRef = useRef(0);
+  const queueRef = useRef(Promise.resolve());
 
   saveRef.current = save;
 
@@ -30,13 +31,25 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
 
     const version = ++versionRef.current;
     setStatus("saving");
-    const timer = setTimeout(async () => {
-      try {
-        await saveRef.current(value);
-        if (version === versionRef.current) setStatus("saved");
-      } catch (error) {
-        if (version === versionRef.current) setStatus("error");
-      }
+    const timer = setTimeout(() => {
+      queueRef.current = queueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          let lastError;
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            try {
+              await saveRef.current(value);
+              if (version === versionRef.current) setStatus("saved");
+              return;
+            } catch (error) {
+              lastError = error;
+              if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+            }
+          }
+          if (version === versionRef.current) setStatus("error");
+          throw lastError;
+        })
+        .catch(() => undefined);
     }, delay);
 
     return () => clearTimeout(timer);
