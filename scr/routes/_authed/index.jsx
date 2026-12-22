@@ -81,13 +81,33 @@ function DashboardPage() {
       {data.conflicts.length > 0 && (
         <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[#FCD34D] bg-[#FEFCE8] p-4">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" strokeWidth={2.2} />
-          <div className="text-[13px] text-[#854D0E]">
+          <div className="min-w-0 flex-1 text-[13px] text-[#854D0E]">
             <p className="font-semibold">
               {data.conflicts.length} conflito{data.conflicts.length > 1 ? "s" : ""} de agenda
             </p>
             <p className="mt-0.5 opacity-90">
-              Há reservas sobrepostas no mesmo espaço. Ajuste os horários para liberar a agenda.
+              Há reservas sobrepostas no mesmo espaço. Abra cada reserva para conferir e ajustar os horários.
             </p>
+            <div className="mt-3 space-y-2">
+              {data.conflicts.map((conflict, index) => (
+                <div key={`${conflict.a.id}-${conflict.b.id}`} className="rounded-xl border border-[#FDE68A] bg-white/70 p-3">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#92400E]">
+                    {fmtLongDay(conflict.date)} · {conflict.space_name}
+                  </p>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Link to="/reservas/$reservationId" params={{ reservationId: conflict.a.id }} className="min-w-0 flex-1 rounded-lg bg-[#FEF3C7] px-3 py-2 font-semibold text-[#78350F] hover:bg-[#FDE68A]">
+                      <span className="block truncate">{conflict.a.title}</span>
+                      <span className="text-[11px] font-normal">{timeLabel(conflict.a.start_time)}–{timeLabel(conflict.a.end_time)} · Abrir reserva</span>
+                    </Link>
+                    <span className="text-center text-[11px] font-bold text-[#B45309]">×</span>
+                    <Link to="/reservas/$reservationId" params={{ reservationId: conflict.b.id }} className="min-w-0 flex-1 rounded-lg bg-[#FEF3C7] px-3 py-2 font-semibold text-[#78350F] hover:bg-[#FDE68A]">
+                      <span className="block truncate">{conflict.b.title}</span>
+                      <span className="text-[11px] font-normal">{timeLabel(conflict.b.start_time)}–{timeLabel(conflict.b.end_time)} · Abrir reserva</span>
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
