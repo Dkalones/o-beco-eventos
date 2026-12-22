@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 
 /**
  * Debounced cloud autosave for existing records.
@@ -102,9 +102,13 @@ export function AutoSaveStatus({ status }) {
     saved: "text-[#15803D]",
     error: "text-[#DC2626]",
   };
-  return (
-    <span role="status" aria-live="polite" className={`text-[11px] font-medium ${colors[status] || colors.saved}`}>
-      {labels[status] || labels.saved}
-    </span>
+  return createElement(
+    "span",
+    {
+      role: "status",
+      "aria-live": "polite",
+      className: `text-[11px] font-medium ${colors[status] || colors.saved}`,
+    },
+    labels[status] || labels.saved,
   );
 }
