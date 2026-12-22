@@ -1,6 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
-  AlertTriangle,
   ArrowRight,
   CalendarDays,
   ChevronRight,
@@ -77,37 +76,6 @@ function DashboardPage() {
           icon={Wallet}
         />
       </div>
-
-      {data.conflicts.length > 0 && (
-        <section className="mt-5 overflow-hidden rounded-2xl border border-[#FECACA] bg-white shadow-[0_8px_28px_-22px_rgba(127,29,29,0.45)]">
-          <div className="flex flex-col gap-3 border-b border-[#FEE2E2] bg-[#FFF7F7] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="flex min-w-0 items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEE2E2] text-[#B91C1C]">
-                <AlertTriangle className="h-5 w-5" strokeWidth={2.2} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[14px] font-bold text-[#7F1D1D]">Conflitos de horário</h2>
-                  <span className="rounded-full bg-[#B91C1C] px-2 py-0.5 text-[10px] font-bold text-white">
-                    {data.conflicts.length} {data.conflicts.length === 1 ? "conflito" : "conflitos"}
-                  </span>
-                </div>
-                <p className="mt-1 text-[12px] leading-relaxed text-[#991B1B]">
-                  Duas ou mais reservas ocupam o mesmo espaço em períodos que se cruzam. Revise os horários antes de confirmar a agenda.
-                </p>
-              </div>
-            </div>
-            <Link to="/agenda" className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-[#FECACA] bg-white px-3 text-[11.5px] font-semibold text-[#991B1B] transition-colors hover:bg-[#FEF2F2] sm:self-center">
-              Ver agenda completa <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="divide-y divide-[#F1F5F9]">
-            {data.conflicts.map((conflict) => (
-              <ConflictCard key={`${conflict.a.id}-${conflict.b.id}`} conflict={conflict} />
-            ))}
-          </div>
-        </section>
-      )}
 
       <PaymentAlerts alerts={data.alerts} />
 
@@ -257,72 +225,6 @@ function DashboardPage() {
       </section>
     </div>
   );
-}
-
-function ConflictCard({ conflict }) {
-  const startA = toMinutes(conflict.a.start_time);
-  const endA = toMinutes(conflict.a.end_time);
-  const startB = toMinutes(conflict.b.start_time);
-  const endB = toMinutes(conflict.b.end_time);
-  const overlapStart = Math.max(startA, startB);
-  const overlapEnd = Math.min(endA, endB);
-  const hasOverlap = Number.isFinite(overlapStart) && Number.isFinite(overlapEnd) && overlapEnd > overlapStart;
-  const overlapMinutes = hasOverlap ? overlapEnd - overlapStart : 0;
-
-  return (
-    <div className="px-4 py-4 sm:px-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[12px] font-bold text-foreground">{fmtLongDay(conflict.date)}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{conflict.space_name}</p>
-        </div>
-        {hasOverlap ? (
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FEF2F2] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#B91C1C]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
-            Choque entre {minutesLabel(overlapStart)} e {minutesLabel(overlapEnd)} ({overlapMinutes} min)
-          </span>
-        ) : (
-          <span className="rounded-lg bg-[#FEF2F2] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#B91C1C]">Horários incompatíveis</span>
-        )}
-      </div>
-      <div className="grid gap-2 md:grid-cols-[1fr_auto_1fr] md:items-stretch">
-        <ConflictReservation reservation={conflict.a} label="Reserva 1" />
-        <div className="flex items-center justify-center py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#B91C1C] md:px-1">
-          <span className="rounded-full border border-[#FECACA] bg-[#FFF7F7] px-2.5 py-1">×</span>
-        </div>
-        <ConflictReservation reservation={conflict.b} label="Reserva 2" />
-      </div>
-    </div>
-  );
-}
-
-function ConflictReservation({ reservation, label }) {
-  return (
-    <Link
-      to="/reservas/$reservationId"
-      params={{ reservationId: reservation.id }}
-      className="group flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-[#F8FAFC] px-3.5 py-3 transition-colors hover:border-[#FCA5A5] hover:bg-[#FFF7F7]"
-    >
-      <div className="min-w-0">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
-        <p className="mt-1 truncate text-[13px] font-semibold text-foreground">{reservation.title}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          {timeLabel(reservation.start_time)} – {timeLabel(reservation.end_time)}
-        </p>
-      </div>
-      <span className="shrink-0 text-[10.5px] font-semibold text-[#2563EB] group-hover:underline">Corrigir <ChevronRight className="inline h-3 w-3" /></span>
-    </Link>
-  );
-}
-
-function toMinutes(value) {
-  if (!value || typeof value !== "string") return NaN;
-  const [hours, minutes] = value.split(":").map(Number);
-  return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : NaN;
-}
-
-function minutesLabel(value) {
-  return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 }
 
 function FinancialRow({ label, value, tone }) {
