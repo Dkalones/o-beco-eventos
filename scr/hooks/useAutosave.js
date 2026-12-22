@@ -14,10 +14,11 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
   const queueRef = useRef(Promise.resolve());
   const timerRef = useRef(null);
   const pendingRef = useRef(null);
+  const enqueueSaveRef = useRef(null);
 
   saveRef.current = save;
 
-  const enqueueSave = (pending) => {
+  enqueueSaveRef.current = (pending) => {
     queueRef.current = queueRef.current
       .catch(() => undefined)
       .then(async () => {
@@ -45,7 +46,7 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;
       if (pendingRef.current) {
-        enqueueSave(pendingRef.current);
+        enqueueSaveRef.current(pendingRef.current);
         pendingRef.current = null;
       }
       previousRef.current = null;
@@ -74,7 +75,7 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
       timerRef.current = null;
       const pending = pendingRef.current;
       pendingRef.current = null;
-      if (pending) enqueueSave(pending);
+      if (pending) enqueueSaveRef.current(pending);
     }, delay);
   }, [enabled, value, delay]);
 
@@ -82,7 +83,7 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     if (pendingRef.current) {
-      enqueueSave(pendingRef.current);
+      enqueueSaveRef.current(pendingRef.current);
       pendingRef.current = null;
     }
   }, []);
