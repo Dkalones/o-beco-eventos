@@ -13,18 +13,26 @@ npm run dev
 
 O app é hospedado no Cloudflare Workers. O banco D1 armazena usuários, sessões e registros do sistema (reservas, clientes, espaços, pagamentos, despesas e biblioteca de custos) em tabelas SQLite. O navegador continua usando a API interna `/api/storage`; credenciais e dados do banco nunca são enviados ao cliente.
 
-### Criar o banco D1
+O banco D1 `o-beco-eventos` já foi criado na conta Cloudflare conectada e o binding `DB` está configurado no `wrangler.jsonc`. O schema inicial também já foi aplicado ao banco remoto.
 
-1. No terminal, execute `npx wrangler d1 create o-beco-eventos`.
-2. Copie o `database_id` retornado e substitua `SUBSTITUA_PELO_ID_DO_D1` no `wrangler.jsonc`.
-3. Execute `npx wrangler d1 migrations apply o-beco-eventos --remote` para criar as tabelas.
-4. Execute `npm install` e depois `npm run deploy`.
+### Publicar
 
-Para desenvolvimento local, use `npx wrangler d1 migrations apply o-beco-eventos --local` e `npm run dev`.
+```bash
+npm install
+npm run deploy
+```
 
-### Migração dos dados antigos
+Para desenvolvimento local, execute `npx wrangler d1 migrations apply o-beco-eventos --local` e depois `npm run dev`.
 
-A rota de login mantém a importação de contas e registros locais legados: no primeiro login, o navegador envia o snapshot local e o servidor só importa a conta depois de validar a senha antiga. A importação não apaga os dados locais. Os dados que estavam exclusivamente no Vercel Blob precisam ser exportados do Blob antes de desligar o projeto Vercel; eles não são baixados automaticamente pelo navegador.
+### Migrar os dados que estavam no Vercel Blob
+
+Antes de desligar o projeto Vercel, baixe o arquivo privado `obeco-eventos/data.json` do Vercel Blob (ele contém as contas e os registros compartilhados antigos). Salve-o na raiz do projeto como `data.json` e execute:
+
+```bash
+node scripts/import-legacy-json.mjs ./data.json
+```
+
+A importação usa `INSERT OR IGNORE`: não sobrescreve contas ou registros que já existam no D1. Depois, confira os dados no sistema antes de remover o armazenamento antigo. O primeiro login também mantém suporte à importação dos snapshots locais antigos do navegador; essa etapa não substitui a importação do arquivo Blob.
 
 ### Segurança
 
