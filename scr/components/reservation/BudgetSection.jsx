@@ -216,7 +216,6 @@ export default function BudgetSection({ reservation, items, onChange }) {
                 step="1"
                 value={installmentsCount}
                 onChange={(event) => setInstallmentsCount(event.target.value)}
-                onBlur={applyMargin}
                 className="mt-1"
               />
             </div>
@@ -229,7 +228,6 @@ export default function BudgetSection({ reservation, items, onChange }) {
                 step="0.01"
                 value={installmentFee}
                 onChange={(event) => setInstallmentFee(event.target.value)}
-                onBlur={applyMargin}
                 className="mt-1"
               />
             </div>
