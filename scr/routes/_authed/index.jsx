@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_authed/")({
 
 function DashboardPage() {
   const data = useDashboardData();
+  const [selectedWeekDay, setSelectedWeekDay] = useState(todayISO());
   const today = parseDay(todayISO());
   const monthName = today.toLocaleDateString("pt-BR", { month: "long" });
   const receivedPct = Math.round((data.month.received / Math.max(1, data.month.forecast)) * 100);
@@ -215,43 +217,67 @@ function DashboardPage() {
           </Link>
         </div>
 
-        <div className="surface flex flex-col justify-between p-5">
-          <div>
-            <p className="eyebrow">Agenda da semana</p>
-            <div className="mt-4 flex gap-1.5">
-              {Array.from({ length: 7 }).map((_, i) => {
-                const day = new Date(today);
-                day.setDate(day.getDate() + i);
-                const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(
-                  day.getDate(),
-                ).padStart(2, "0")}`;
-                const count = data.upcoming.filter((u) => u.date === iso).length;
-                return (
-                  <div
-                    key={iso}
-                    className={`flex flex-1 flex-col items-center gap-1.5 rounded-xl py-2 ${
-                      i === 0 ? "bg-[#0F172A] text-white" : "bg-[#F1F5F9] text-foreground"
-                    }`}
-                  >
-                    <span className="text-[9px] font-semibold uppercase tracking-[0.06em] opacity-70">
-                      {fmtWeekday(iso)}
-                    </span>
-                    <span className="num text-[13px]">{day.getDate()}</span>
-                    <span
-                      className="h-1 w-1 rounded-full"
-                      style={{ background: count ? (i === 0 ? "#A3E635" : "#2563EB") : "transparent" }}
-                    />
-                  </div>
-                );
-              })}
+        <div className="surface flex flex-col p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="eyebrow">Agenda da semana</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Próximos 7 dias · selecione um dia</p>
             </div>
+            <Link to="/agenda" className="text-[11.5px] font-semibold text-[#2563EB] hover:underline">Calendário</Link>
           </div>
-          <Link
-            to="/agenda"
-            className="mt-5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#2563EB] hover:underline"
-          >
-            Abrir calendário
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+          <div className="mt-4 grid grid-cols-7 gap-1.5">
+            {Array.from({ length: 7 }).map((_, i) => {
+              const day = new Date(today);
+              day.setDate(day.getDate() + i);
+              const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+              const count = data.weekly.filter((u) => u.date === iso).length;
+              const active = selectedWeekDay === iso;
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  onClick={() => setSelectedWeekDay(iso)}
+                  aria-pressed={active}
+                  className={`flex min-w-0 flex-col items-center gap-1 rounded-xl py-2 transition-colors ${active ? "bg-[#0F172A] text-white shadow-sm" : "bg-[#F1F5F9] text-foreground hover:bg-[#E2E8F0]"}`}
+                >
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.04em] opacity-75">{fmtWeekday(iso)}</span>
+                  <span className="num text-[13px]">{day.getDate()}</span>
+                  <span className={`min-h-[15px] rounded-full px-1.5 text-[9px] font-bold ${count ? (active ? "bg-white/15 text-white" : "bg-[#DBEAFE] text-[#1D4ED8]") : "text-transparent"}`}>{count || "—"}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 min-h-[112px]">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[12px] font-semibold text-foreground">{selectedWeekDay === todayISO() ? "Hoje" : fmtLongDay(selectedWeekDay)}</p>
+              <span className="text-[10.5px] text-muted-foreground">{data.weekly.filter((u) => u.date === selectedWeekDay).length} evento(s)</span>
+            </div>
+            {data.loading ? (
+              <p className="rounded-xl bg-[#F8FAFC] px-3 py-4 text-center text-[11px] text-muted-foreground">Carregando agenda…</p>
+            ) : data.weekly.filter((u) => u.date === selectedWeekDay).length ? (
+              <div className="space-y-1.5">
+                {data.weekly.filter((u) => u.date === selectedWeekDay).map((item) => (
+                  <Link
+                    key={item.id}
+                    to="/reservas/$reservationId"
+                    params={{ reservationId: item.id }}
+                    className="flex items-center gap-2.5 rounded-xl bg-[#F8FAFC] px-3 py-2.5 transition-colors hover:bg-[#EFF6FF]"
+                  >
+                    <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: item.space_color }} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[11.5px] font-semibold text-foreground">{item.title}</span>
+                      <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{timeLabel(item.start_time)}–{timeLabel(item.end_time)} · {item.space_name || "Espaço a definir"} · {item.guests || 0} convidados</span>
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-[11px] text-muted-foreground">Nenhum evento neste dia.</p>
+            )}
+          </div>
+          <Link to="/agenda" search={{ data: selectedWeekDay }} className="mt-3 inline-flex items-center gap-1 self-start text-[12px] font-semibold text-[#2563EB] hover:underline">
+            Abrir este dia na agenda <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </section>
