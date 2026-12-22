@@ -62,7 +62,7 @@ export function AutoSaveStatus({ status }) {
   const labels = {
     saving: "Salvando na nuvem…",
     saved: "Alterações salvas na nuvem",
-    error: "Falha ao salvar. Tente novamente.",
+    error: "Falha ao salvar. Faça uma alteração para tentar novamente.",
   };
   const colors = {
     saving: "text-[#2563EB]",
