@@ -3,7 +3,6 @@ import db from "@/api/base44Client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
-  AlertTriangle,
   CalendarOff,
   ChevronLeft,
   ChevronRight,
@@ -34,7 +33,6 @@ import {
   todayISO,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useDashboardData } from "@/hooks/useDashboardData";
 
 export const Route = createFileRoute("/_authed/agenda")({
   validateSearch: (search) => ({ novo: search.novo, data: search.data }),
@@ -60,7 +58,6 @@ const NavButton = ({ onClick, label, children }) => (
 );
 
 function AgendaPage() {
-  const dashboard = useDashboardData();
   const search = Route.useSearch();
   const navigate = useNavigate();
   const [view, setView] = useState("mes");
@@ -157,25 +154,6 @@ function AgendaPage() {
           </button>
         }
       />
-
-      {dashboard.conflicts.length > 0 && (
-        <section className="mt-5 overflow-hidden rounded-2xl border border-[#FECACA] bg-white">
-          <div className="flex items-center gap-3 border-b border-[#FEE2E2] bg-[#FFF7F7] px-4 py-3.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEE2E2] text-[#B91C1C]">
-              <AlertTriangle className="h-4.5 w-4.5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-[13px] font-bold text-[#7F1D1D]">Reservas com conflito</h2>
-              <p className="text-[11.5px] text-[#991B1B]">{dashboard.conflicts.length} conflito(s) identificado(s). Abra uma reserva para ajustar o horário.</p>
-            </div>
-          </div>
-          <div className="divide-y divide-[#F1F5F9]">
-            {dashboard.conflicts.map((conflict) => (
-              <AgendaConflict key={`${conflict.a.id}-${conflict.b.id}`} conflict={conflict} />
-            ))}
-          </div>
-        </section>
-      )}
 
       <section className="mt-6 min-w-0">
           <div className="flex flex-col gap-3 pb-3 md:flex-row md:items-center md:justify-between">
@@ -319,22 +297,6 @@ function AgendaPage() {
         defaultDate={toISODay(cursor)}
         onSaved={load}
       />
-    </div>
-  );
-}
-function AgendaConflict({ conflict }) {
-  return (
-    <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-[11.5px] font-bold text-foreground">{fmtLongDay(conflict.date)} · {conflict.space_name}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          {conflict.a.title} ({conflict.a.start_time}–{conflict.a.end_time}) <span className="font-bold text-[#B91C1C]">×</span> {conflict.b.title} ({conflict.b.start_time}–{conflict.b.end_time})
-        </p>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <a href={`/reservas/${conflict.a.id}`} className="rounded-lg border border-[#FECACA] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2]">Corrigir 1</a>
-        <a href={`/reservas/${conflict.b.id}`} className="rounded-lg border border-[#FECACA] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2]">Corrigir 2</a>
-      </div>
     </div>
   );
 }
