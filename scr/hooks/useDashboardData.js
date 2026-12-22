@@ -89,7 +89,14 @@ export function useDashboardData() {
           const blocking = ["pre_reserva", "aguardando_sinal", "confirmada", "concluida", "bloqueada"];
           if (!blocking.includes(a.status) || !blocking.includes(b.status)) continue;
           const buffer = spaceById[a.space_id]?.buffer_hours || 0;
-          if (windowsOverlap(a, b, buffer)) conflicts.push({ a: a.id, b: b.id });
+          if (windowsOverlap(a, b, buffer)) {
+            conflicts.push({
+              a,
+              b,
+              date: a.date,
+              space_name: spaceById[a.space_id]?.name || a.space_name || "Espaço não identificado",
+            });
+          }
         }
       }
     });
