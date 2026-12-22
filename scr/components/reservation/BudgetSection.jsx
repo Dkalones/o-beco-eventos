@@ -1,6 +1,7 @@
 import db from "@/api/base44Client";
 
 import { useState } from "react";
+import { AutoSaveStatus, useAutosave } from "@/hooks/useAutosave";
 import { Plus, Trash2 } from "lucide-react";
 
 import { brl } from "@/lib/format";
@@ -45,6 +46,12 @@ export default function BudgetSection({ reservation, items, onChange }) {
     installment_fee_percent: feeValue,
   };
 
+  const pricingAutosave = useAutosave({
+    enabled: true,
+    value: pricingSettings,
+    save: (value) => db.entities.Reservation.update(reservation.id, value),
+  });
+
   const patchItem = async (item, patch) => {
     await db.entities.BudgetItem.update(item.id, patch);
     onChange();
@@ -52,11 +59,6 @@ export default function BudgetSection({ reservation, items, onChange }) {
 
   const removeItem = async (item) => {
     await db.entities.BudgetItem.delete(item.id);
-    onChange();
-  };
-
-  const applyMargin = async () => {
-    await db.entities.Reservation.update(reservation.id, pricingSettings);
     onChange();
   };
 
@@ -182,7 +184,6 @@ export default function BudgetSection({ reservation, items, onChange }) {
               step="1"
               value={margin}
               onChange={(event) => setMargin(event.target.value)}
-              onBlur={applyMargin}
               className="h-9 w-24 text-right text-[12.5px]"
             />
             <span className="text-[12px] text-muted-foreground">%</span>
@@ -201,15 +202,7 @@ export default function BudgetSection({ reservation, items, onChange }) {
           </div>
           <Switch
             checked={installmentsEnabled}
-            onCheckedChange={(checked) => {
-              setInstallmentsEnabled(checked);
-              db.entities.Reservation.update(reservation.id, {
-                margin: marginValue,
-                installments_enabled: checked,
-                installments_count: Math.max(1, Number(installmentsCount) || 1),
-                installment_fee_percent: Math.min(99, Math.max(0, Number(installmentFee) || 0)),
-              }).then(onChange);
-            }}
+            onCheckedChange={setInstallmentsEnabled}
           />
         </div>
         {installmentsEnabled ? (
@@ -297,6 +290,8 @@ export default function BudgetSection({ reservation, items, onChange }) {
           Aplicar preço sugerido
         </Button>
       </div>
+
+      <div className="mt-3"><AutoSaveStatus status={pricingAutosave} /></div>
 
       <CostPickerDialog
         open={pickerOpen}
