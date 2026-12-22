@@ -9,7 +9,7 @@
     {
       "binding": "DB",
       "database_name": "o-beco-eventos",
-      "database_id": "SUBSTITUA_PELO_ID_DO_D1",
+      "database_id": "b56e38a3-2c27-45c6-a40a-24603c37bfc4",
       "migrations_dir": "migrations"
     }
   ]
