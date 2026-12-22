@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AutoSaveStatus, useAutosave } from "@/hooks/useAutosave";
 
 const EMPTY = { name: "", category: "", unit: "un", reference_price: 0, active: true };
 
@@ -18,6 +19,15 @@ export default function CostItemDialog({ open, onOpenChange, item, categories, o
   useEffect(() => {
     if (open) setForm(item ? { ...EMPTY, ...item } : EMPTY);
   }, [open, item]);
+
+  const autosaveStatus = useAutosave({
+    enabled: open && !!item && !!form.name.trim() && !!form.category.trim(),
+    value: form,
+    save: (value) => db.entities.CostItem.update(item.id, {
+      name: value.name, category: value.category, unit: value.unit,
+      reference_price: Number(value.reference_price) || 0, active: value.active,
+    }),
+  });
 
   const submit = async (event) => {
     event.preventDefault();
@@ -94,6 +104,7 @@ export default function CostItemDialog({ open, onOpenChange, item, categories, o
               onCheckedChange={(checked) => setForm({ ...form, active: checked })}
             />
           </div>
+          {item ? <AutoSaveStatus status={autosaveStatus} /> : null}
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
