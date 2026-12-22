@@ -16,6 +16,7 @@ export function useDashboardData() {
     demo: false,
     month: EMPTY_MONTH,
     upcoming: [],
+    weekly: [],
     upcomingCount: 0,
     totalEvents: 0,
     alerts: [],
@@ -53,6 +54,14 @@ export function useDashboardData() {
       .sort((a, b) =>
         `${a.date} ${a.start_time}`.localeCompare(`${b.date} ${b.start_time}`),
       );
+    const weekEnd = toISODay((() => { const d = parseDay(today); d.setDate(d.getDate() + 6); return d; })());
+    const weekly = upcomingAll
+      .filter((item) => item.date <= weekEnd)
+      .map((item) => ({
+        ...item,
+        space_name: spaceById[item.space_id]?.name || item.space_name || "Espaço a definir",
+        space_color: spaceById[item.space_id]?.color || "#2563EB",
+      }));
     const upcoming = upcomingAll.slice(0, 5).map((item) => ({
       ...item,
       space_color: spaceById[item.space_id]?.color || "#2563EB",
@@ -130,6 +139,7 @@ export function useDashboardData() {
         pending: forecast - received,
       },
       upcoming,
+      weekly,
       upcomingCount: upcomingAll.length,
       totalEvents,
       alerts,
