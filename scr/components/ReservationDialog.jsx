@@ -92,8 +92,9 @@ export default function ReservationDialog({
   const [error, setError] = useState("");
   const [busySlots, setBusySlots] = useState([]);
   const [showMoreColors, setShowMoreColors] = useState(false);
+  const [loadedFor, setLoadedFor] = useState(null);
   const autosaveStatus = useAutosave({
-    enabled: open && !!reservation && form.title.trim().length >= 2 &&
+    enabled: open && !!reservation && loadedFor === reservation.id && form.title.trim().length >= 2 &&
       (form.space_ids.length > 0 || !!form.space_id) &&
       !!form.date && form.start_time !== form.end_time,
     value: form,
@@ -127,7 +128,10 @@ export default function ReservationDialog({
 
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setLoadedFor(null);
+      return;
+    }
     setError("");
     setForm(
       reservation
@@ -156,6 +160,7 @@ export default function ReservationDialog({
             ...(defaultStart ? { start_time: defaultStart } : {}),
           },
     );
+    setLoadedFor(reservation?.id || "new");
     Promise.all([
       db.entities.Space.list({ sort: "name", limit: 100 }),
       db.entities.Client.list({ sort: "name", limit: 200 }),
