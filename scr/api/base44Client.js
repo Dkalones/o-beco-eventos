@@ -72,6 +72,10 @@ const auth = {
     const result = await request("register", { username, password, full_name });
     return result.user;
   },
+  async setupAdmin({ username, password, full_name, setup_secret }) {
+    const result = await request("setup_admin", { username, password, full_name, setup_secret });
+    return result.user;
+  },
   async logout() {
     if (typeof window !== "undefined") {
       try { await request("logout"); } finally { localStorage.removeItem(PREFIX + "session"); }
