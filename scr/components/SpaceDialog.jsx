@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AutoSaveStatus, useAutosave } from "@/hooks/useAutosave";
 
 const EMPTY = {
   name: "",
@@ -28,6 +29,17 @@ export default function SpaceDialog({ open, onOpenChange, space, onSaved }) {
   useEffect(() => {
     if (open) setForm(space ? { ...EMPTY, ...space } : EMPTY);
   }, [open, space]);
+
+  const autosaveStatus = useAutosave({
+    enabled: open && !!space && !!form.name.trim(),
+    value: form,
+    save: (value) => db.entities.Space.update(space.id, {
+      name: value.name, description: value.description,
+      capacity: Number(value.capacity) || 0,
+      buffer_hours: Number(value.buffer_hours) || 0,
+      color: value.color, active: value.active, notes: value.notes,
+    }),
+  });
 
   const submit = async (event) => {
     event.preventDefault();
@@ -130,6 +142,7 @@ export default function SpaceDialog({ open, onOpenChange, space, onSaved }) {
               rows={2}
             />
           </div>
+          {space ? <AutoSaveStatus status={autosaveStatus} /> : null}
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
