@@ -117,12 +117,40 @@ async function handlePost(request) {
     return json({ user: safeUser(user) }, 200, { "Set-Cookie": cookie(token) });
   }
 
+  if (action === "setup_admin") {
+    const setupSecret = String(body.setup_secret || "");
+    const configuredSecret = String(env.SETUP_SECRET || "");
+    if (!configuredSecret || setupSecret.length < 20 || setupSecret !== configuredSecret) {
+      return json({ error: "Código de configuração inválido." }, 403);
+    }
+    const username = String(body.username || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    const fullName = String(body.full_name || username).trim().slice(0, 100);
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) return json({ error: "Usuário deve ter 3 a 30 caracteres (letras, números, ponto, _ ou -)." }, 400);
+    if (password.length < 8 || password.length > 128) return json({ error: "A senha do administrador deve ter entre 8 e 128 caracteres." }, 400);
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const user = {
+      id: crypto.randomUUID(), username, salt: toHex(salt),
+      password_hash: await passwordHash(password, salt), full_name: fullName,
+      role: "admin", team_access: 0,
+    };
+    const inserted = await db().prepare(
+      "INSERT INTO users (id, username, salt, password_hash, full_name, role, team_access, created_at) SELECT ?, ?, ?, ?, ?, 'admin', 0, ? WHERE NOT EXISTS (SELECT 1 FROM users)",
+    ).bind(user.id, user.username, user.salt, user.password_hash, user.full_name, Date.now()).run();
+    if (!inserted.meta?.changes) return json({ error: "A configuração inicial já foi concluída. Entre com sua conta." }, 409);
+    await saveRecord("User", safeUser(user));
+    const token = await createSession(user.id);
+    return json({ user: safeUser(user) }, 201, { "Set-Cookie": cookie(token) });
+  }
+
   if (action === "register") {
     const username = String(body.username || "").trim().toLowerCase();
     const password = String(body.password || "");
     const fullName = String(body.full_name || username).trim().slice(0, 100);
     if (!/^[a-z0-9._-]{3,30}$/.test(username)) return json({ error: "Usuário deve ter 3 a 30 caracteres (letras, números, ponto, _ ou -)." }, 400);
     if (password.length < 6 || password.length > 128) return json({ error: "A senha deve ter entre 6 e 128 caracteres." }, 400);
+    const userCount = Number((await db().prepare("SELECT COUNT(*) AS total FROM users").first()).total || 0);
+    if (!userCount) return json({ error: "Crie primeiro o administrador pela configuração inicial protegida." }, 403);
     const exists = await db().prepare("SELECT id FROM users WHERE username = ?").bind(username).first();
     if (exists) return json({ error: "Este usuário já existe." }, 409);
     const salt = crypto.getRandomValues(new Uint8Array(16));
