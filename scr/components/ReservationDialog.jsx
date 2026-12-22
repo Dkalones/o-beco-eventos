@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveReservation } from "@/lib/server-fns";
+import { AutoSaveStatus, useAutosave } from "@/hooks/useAutosave";
 import {
   BLOCKING_STATUSES,
   EVENT_TYPES,
@@ -91,6 +92,39 @@ export default function ReservationDialog({
   const [error, setError] = useState("");
   const [busySlots, setBusySlots] = useState([]);
   const [showMoreColors, setShowMoreColors] = useState(false);
+  const autosaveStatus = useAutosave({
+    enabled: open && !!reservation && form.title.trim().length >= 2 &&
+      (form.space_ids.length > 0 || !!form.space_id) &&
+      !!form.date && form.start_time !== form.end_time,
+    value: form,
+    save: async (value) => {
+      const result = await save({
+        data: {
+          id: reservation.id,
+          title: value.title.trim(),
+          event_type: value.event_type,
+          space_id: value.space_ids[0] || value.space_id,
+          space_ids: value.space_ids,
+          client_id: value.client_id,
+          client_name: value.client_name.trim(),
+          client_phone: value.client_phone.trim(),
+          date: value.date,
+          start_time: value.start_time,
+          end_time: value.end_time,
+          guests: Number(value.guests) || 0,
+          status: value.status,
+          space_color: value.space_color,
+          services: value.services,
+          price: Number(reservation.price) || 0,
+          due_date: value.due_date || "",
+          margin: Number(reservation.margin) || 30,
+          notes: value.notes,
+        },
+      });
+      if (!result.ok) throw new Error(result.error || "Não foi possível salvar a reserva.");
+    },
+  });
+
 
   useEffect(() => {
     if (!open) return;
@@ -571,6 +605,7 @@ export default function ReservationDialog({
             </div>
           ) : null}
 
+          {reservation ? <AutoSaveStatus status={autosaveStatus} /> : null}
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
