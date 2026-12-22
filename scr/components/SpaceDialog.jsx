@@ -25,13 +25,17 @@ const EMPTY = {
 export default function SpaceDialog({ open, onOpenChange, space, onSaved }) {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [loadedFor, setLoadedFor] = useState(null);
 
   useEffect(() => {
-    if (open) setForm(space ? { ...EMPTY, ...space } : EMPTY);
+    if (open) {
+      setForm(space ? { ...EMPTY, ...space } : EMPTY);
+      setLoadedFor(space?.id || "new");
+    } else setLoadedFor(null);
   }, [open, space]);
 
   const autosaveStatus = useAutosave({
-    enabled: open && !!space && !!form.name.trim(),
+    enabled: open && loadedFor === (space?.id || "new") && !!space && !!form.name.trim(),
     value: form,
     save: (value) => db.entities.Space.update(space.id, {
       name: value.name, description: value.description,
