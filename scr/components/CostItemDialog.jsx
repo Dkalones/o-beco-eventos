@@ -15,13 +15,17 @@ const EMPTY = { name: "", category: "", unit: "un", reference_price: 0, active: 
 export default function CostItemDialog({ open, onOpenChange, item, categories, onSaved }) {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [loadedFor, setLoadedFor] = useState(null);
 
   useEffect(() => {
-    if (open) setForm(item ? { ...EMPTY, ...item } : EMPTY);
+    if (open) {
+      setForm(item ? { ...EMPTY, ...item } : EMPTY);
+      setLoadedFor(item?.id || "new");
+    } else setLoadedFor(null);
   }, [open, item]);
 
   const autosaveStatus = useAutosave({
-    enabled: open && !!item && !!form.name.trim() && !!form.category.trim(),
+    enabled: open && loadedFor === (item?.id || "new") && !!item && !!form.name.trim() && !!form.category.trim(),
     value: form,
     save: (value) => db.entities.CostItem.update(item.id, {
       name: value.name, category: value.category, unit: value.unit,
