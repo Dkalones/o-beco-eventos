@@ -2,31 +2,30 @@
 
 Aplicação de gestão de eventos construída com React 19 e TanStack Start.
 
-## Desenvolvimento local
+## Desenvolvimento
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Build
+## Cloudflare Workers + D1
 
-```bash
-npm run build
-```
+O app é hospedado no Cloudflare Workers. O banco D1 armazena usuários, sessões e registros do sistema (reservas, clientes, espaços, pagamentos, despesas e biblioteca de custos) em tabelas SQLite. O navegador continua usando a API interna `/api/storage`; credenciais e dados do banco nunca são enviados ao cliente.
 
-## Deploy na Vercel
+### Criar o banco D1
 
-O projeto usa Nitro (`nitro/vite`) como camada de implantação do TanStack Start. Importe o repositório na Vercel e mantenha o Framework Preset como **TanStack Start**. O arquivo `vercel.json` já declara esse preset. Deixe o diretório de saída automático.
+1. No terminal, execute `npx wrangler d1 create o-beco-eventos`.
+2. Copie o `database_id` retornado e substitua `SUBSTITUA_PELO_ID_DO_D1` no `wrangler.jsonc`.
+3. Execute `npx wrangler d1 migrations apply o-beco-eventos --remote` para criar as tabelas.
+4. Execute `npm install` e depois `npm run deploy`.
 
-Consulte `README-VERCEL.md` para as etapas de publicação.
+Para desenvolvimento local, use `npx wrangler d1 migrations apply o-beco-eventos --local` e `npm run dev`.
 
-## Dados e autenticação
+### Migração dos dados antigos
 
-A aplicação utiliza uma API server-side em `/api/storage` e o **Vercel Blob privado** para persistir usuários e registros de eventos, reservas, clientes, espaços, pagamentos, despesas e biblioteca de custos. Os dados são compartilhados entre usuários e dispositivos que acessam o mesmo projeto.
+A rota de login mantém a importação de contas e registros locais legados: no primeiro login, o navegador envia o snapshot local e o servidor só importa a conta depois de validar a senha antiga. A importação não apaga os dados locais. Os dados que estavam exclusivamente no Vercel Blob precisam ser exportados do Blob antes de desligar o projeto Vercel; eles não são baixados automaticamente pelo navegador.
 
-A autenticação usa usuário e senha, senha armazenada com PBKDF2 e sessão em cookie HttpOnly. O navegador pode enviar um snapshot dos dados locais antigos no primeiro login para migração da conta; depois da migração, as operações normais são feitas no servidor e persistidas no Blob.
+### Segurança
 
-A conexão usa as variáveis geradas pela integração do Blob na Vercel: `BLOB_STORE_ID` e `VERCEL_OIDC_TOKEN` (fornecida pelo runtime da Vercel). Não coloque credenciais Blob em variáveis `VITE_*` nem no código do navegador.
-
-**Importante:** o Vercel Blob é armazenamento de objetos, não um banco relacional. A API atual grava o estado da aplicação em um único arquivo JSON privado. Para uso com muitos usuários escrevendo simultaneamente, será necessário migrar para um banco transacional.
+Senhas continuam protegidas por PBKDF2-SHA256 (150.000 iterações). As sessões usam tokens aleatórios armazenados como hash no D1 e cookie HttpOnly, Secure e SameSite=Lax. O banco é acessado somente no Worker por meio do binding D1 `DB`.
