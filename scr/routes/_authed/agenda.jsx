@@ -110,7 +110,9 @@ function AgendaPage() {
 
   const visible = reservations.filter((item) => {
     const occupiedSpaceIds = item.space_ids?.length ? item.space_ids : [item.space_id].filter(Boolean);
-    return occupiedSpaceIds.some((id) => !hiddenSpaces[id]) && !hiddenStatuses[item.status];
+    // Reservas sem espaço vinculado também devem aparecer na agenda.
+    // Eventos importados podem estar com space_ids vazio até a definição do espaço.
+    return (!occupiedSpaceIds.length || occupiedSpaceIds.some((id) => !hiddenSpaces[id])) && !hiddenStatuses[item.status];
   });
 
   const activeFilters =
