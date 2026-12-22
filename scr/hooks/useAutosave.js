@@ -31,6 +31,7 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
 
     const version = ++versionRef.current;
     setStatus("saving");
+    const saveSnapshot = saveRef.current;
     const timer = setTimeout(() => {
       queueRef.current = queueRef.current
         .catch(() => undefined)
@@ -38,7 +39,7 @@ export function useAutosave({ enabled, value, save, delay = 900 }) {
           let lastError;
           for (let attempt = 0; attempt < 3; attempt += 1) {
             try {
-              await saveRef.current(value);
+              await saveSnapshot(value);
               if (version === versionRef.current) setStatus("saved");
               return;
             } catch (error) {
