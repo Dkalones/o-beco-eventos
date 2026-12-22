@@ -15,13 +15,17 @@ const EMPTY = { name: "", phone: "", email: "", document: "", notes: "" };
 export default function ClientDialog({ open, onOpenChange, client, onSaved }) {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [loadedFor, setLoadedFor] = useState(null);
 
   useEffect(() => {
-    if (open) setForm(client ? { ...EMPTY, ...client } : EMPTY);
+    if (open) {
+      setForm(client ? { ...EMPTY, ...client } : EMPTY);
+      setLoadedFor(client?.id || "new");
+    } else setLoadedFor(null);
   }, [open, client]);
 
   const autosaveStatus = useAutosave({
-    enabled: open && !!client && !!form.name.trim(),
+    enabled: open && loadedFor === (client?.id || "new") && !!client && !!form.name.trim(),
     value: form,
     save: (value) => db.entities.Client.update(client.id, {
       name: value.name, phone: value.phone, email: value.email,
